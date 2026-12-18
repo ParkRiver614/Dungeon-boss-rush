@@ -201,11 +201,16 @@ function drawHpBar(p) {
     ctx.fillStyle = i >= p.hp ? '#4a2030' : p.hp <= 3 ? '#ff5b5b' : '#5bd95b';
     ctx.fillRect(x + i * (seg + gap), y, seg, h);
   }
+  // HP 바 왼쪽 같은 줄: 작은 칼 아이콘 + 공격력 숫자
+  const atk = String(Math.round(p.atk));
+  label(atk, x - 3, y + h / 2, { size: 8, align: 'right' });
+  const tw = ctx.measureText(atk).width;               // label 이 정한 글꼴 그대로 잰다
+  drawSprite(ctx, 'iconAtk', x - 3 - tw - 10, y + h / 2 - 4.5, { scale: 1 });
 }
 
-// 발밑 버프 아이콘: 맨 앞은 공격력(숫자), 그다음 스킬·회피(쿨타임이면 시계 방향으로 걷히는 그림자 + 남은 초)
+// 발밑 버프 아이콘: 스킬·회피 (쿨타임이면 시계 방향으로 걷히는 그림자 + 남은 초)
 function drawBuffs(p) {
-  const list = [{ icon: 'iconAtk', frac: 0, stat: Math.round(p.atk) }, ...cooldowns(p)], size = 20, gap = 3;
+  const list = cooldowns(p), size = 20, gap = 3;
   let x = Math.round(p.x - (list.length * (size + gap) - gap) / 2);
   const y = Math.round(p.y + 10);
   for (const c of list) {
@@ -222,10 +227,9 @@ function drawBuffs(p) {
       ctx.restore();
       label(cdText(c.left), x + size / 2, y + size / 2, { size: 11 });
     }
-    ctx.strokeStyle = c.stat !== undefined ? '#8a8494' : c.frac > 0 ? '#555' : '#ffd166';   // 능력치는 회색, 쓸 수 있으면 금색
+    ctx.strokeStyle = c.frac > 0 ? '#555' : '#ffd166';   // 쓸 수 있으면 금색 테두리
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
-    if (c.stat !== undefined) label(c.stat, x + size - 1, y + size - 3, { size: 9, align: 'right' });
     if (c.count) label(c.count, x + size, y + size, { size: 8, align: 'right' });
     x += size + gap;
   }
