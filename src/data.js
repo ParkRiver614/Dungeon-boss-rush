@@ -49,8 +49,8 @@ export const BOSSES = {
     keepAway: 130,  // 플레이어가 이보다 가까우면 뒤로 물러난다
     approach: 240,  // 이보다 멀면 조금 다가온다
     shard:   { every: 1.3, delay: 0.4, len: 300, w: 6, speed: 230, dmg: 1, r: 4 },         // 평소: 바람 파편
-    // speedMin~speedMax: 파편마다 속도를 이 배수 사이로 섞는다
-    gust:    { delay: 1, range: 240, arc: 70, min: 5, max: 7, speed: 210, speedMin: 0.8, speedMax: 1.2, dmg: 1, r: 5, push: 40, recover: 0.4 },
+    // 돌풍: 넓은 부채꼴 예고 delay 초 → 그 안에 있으면 dmg + 보스 반대쪽으로 push 픽셀 밀려남
+    gust:    { delay: 1, range: 240, arc: 70, dmg: 1, push: 80, recover: 0.4 },
     // speed: 플레이어(180)보다 느림 / life: 유지 시간 / cd: 소환부터 다음 소환까지 최소 시간 (그 전엔 돌풍)
     // spawnDist: 보스 앞 몇 픽셀에 생기는지
     tornado: { delay: 0.8, r: 14, spawnDist: 30, speed: 110, life: 4.5, cd: 9, dmg: 1, tickCd: 1, recover: 0.4 },

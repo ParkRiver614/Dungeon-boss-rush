@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, updateWorld, fanShot, radialShot, circleSlam, homingHazard, fireField } from '../src/patterns.js';
+import { createWorld, updateWorld, fanShot, radialShot, circleSlam, meleeFan, homingHazard, fireField } from '../src/patterns.js';
 import { createBoss, updateBoss } from '../src/bosses.js';
 import { createPlayer, updatePlayer } from '../src/player.js';
 import { BOSSES, PLAYER, ARENA } from '../src/data.js';
@@ -34,22 +34,57 @@ test('homing hazard hurts at most once per tickCd, then disappears after life', 
   assert.equal(w.hazards.length, 0);
 });
 
-test('a shot with push knocks the player back by that much, never out of the arena', () => {
+test('TC-043 a fan with push hurts and knocks the player away from its center, never out of the arena', () => {
   const p = createPlayer();
   const w = createWorld(p, null);
   const x0 = p.x;
-  fanShot(w, { x: p.x - 1, y: p.y }, { x: 1, y: 0 }, 1, 0, 10, 1, { push: 40 });
-  updateWorld(w, 0.01);
+  meleeFan(w, { x: p.x - 50, y: p.y }, { x: 1, y: 0 }, 100, 70, 0.01, 1, 40);
+  updateWorld(w, 0.02);
+  assert.equal(p.hp, p.maxHp - 1);
   for (let t = 0; t < PLAYER.knockTime + 0.1; t += 0.01) updatePlayer(p, still, 0.01);
   assert.ok(Math.abs(p.x - (x0 + 40)) < 0.5, `moved ${p.x - x0}`);
 
   const q = createPlayer();
   const w2 = createWorld(q, null);
   q.x = ARENA.w - ARENA.wall - q.r - 5;              // 벽 바로 앞
-  fanShot(w2, { x: q.x - 1, y: q.y }, { x: 1, y: 0 }, 1, 0, 10, 1, { push: 40 });
-  updateWorld(w2, 0.01);
+  meleeFan(w2, { x: q.x - 50, y: q.y }, { x: 1, y: 0 }, 100, 70, 0.01, 1, 40);
+  updateWorld(w2, 0.02);
   for (let t = 0; t < PLAYER.knockTime + 0.1; t += 0.01) updatePlayer(q, still, 0.01);
   assert.equal(q.x, ARENA.w - ARENA.wall - q.r);
+});
+
+test('TC-042 wind gust fires no shots: in the fan you take damage and get pushed back, outside you are safe', () => {
+  const G = BOSSES.wind.gust;
+  for (const [dist, inside] of [[G.range - 20, true], [G.range + 30, false]]) {
+    const p = createPlayer();
+    const b = createBoss('wind');
+    const w = createWorld(p, b);
+    b.patternT = 0; b.cd = 99; b.nextTornado = 999;  // 평소 파편 멈춤, 큰 패턴은 돌풍만
+    p.x = b.x + dist; p.y = b.y;                     // 옆쪽 (위아래는 벽이 가까워 밀려나다 막힌다)
+    const rnd = Math.random;
+    Math.random = () => 0.1;
+    try { updateBoss(b, w, 0.01); } finally { Math.random = rnd; }
+    assert.equal(b.pattern, '돌풍');
+    for (let t = 0; t < G.delay + 0.05; t += 0.01) { updateBoss(b, w, 0.01); updateWorld(w, 0.01); p.x = b.x + dist; p.y = b.y; }
+    assert.equal(w.shots.length, 0);
+    assert.equal(p.hp, inside ? p.maxHp - G.dmg : p.maxHp);
+    const x0 = p.x;
+    for (let t = 0; t < PLAYER.knockTime + 0.05; t += 0.01) updatePlayer(p, still, 0.01);
+    if (inside) assert.ok(p.x - x0 > G.push * 0.9, `pushed ${p.x - x0}`);   // 보스 반대쪽(오른쪽)으로
+    else assert.equal(p.x, x0);
+  }
+});
+
+test('wind shards are spinning pixel-art wind blades, as wide as their hitbox', () => {
+  const N = BOSSES.wind.shard;
+  const p = createPlayer();
+  const b = createBoss('wind');
+  const w = createWorld(p, b);
+  b.patternT = 99; b.cd = 0;
+  for (let t = 0; t < N.delay + 0.05 && !w.shots.length; t += 0.01) { updateBoss(b, w, 0.01); updateWorld(w, 0.01); p.invT = 9; }
+  assert.equal(w.shots.length, 1);
+  assert.equal(w.shots[0].sprite, 'gale');
+  assert.equal(SPRITES.gale.rows[0].length, w.shots[0].r * 2, 'drawn 1:1, so one sprite pixel = one game pixel');
 });
 
 test('wind spirit backs away when the player comes close', () => {

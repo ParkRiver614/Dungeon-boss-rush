@@ -105,7 +105,7 @@ function* windShard(b, w) {
   b.pose = 'charge';                               // 손에 바람이 모인다
   lineThrow(w, b, dir, N.len, N.w, N.delay, 0);    // 얇은 빨간 경고선
   yield N.delay;                                   // 0.4초
-  fanShot(w, b, dir, 1, 0, N.speed, N.dmg, { r: N.r, color: '#c9fff0' });
+  fanShot(w, b, dir, 1, 0, N.speed, N.dmg, { r: N.r, sprite: 'gale' });   // 빙글빙글 도는 바람 칼날
 }
 
 function* gust(b, w) {
@@ -113,15 +113,9 @@ function* gust(b, w) {
   const dir = dirTo(b, w.player);                  // 방향 고정
   b.face = dir;
   b.pose = 'raise';                                // 한 팔을 든다
-  meleeFan(w, b, dir, G.range, G.arc, G.delay, 0); // 넓은 빨간 부채꼴 (경고)
+  meleeFan(w, b, dir, G.range, G.arc, G.delay, G.dmg, G.push); // 넓은 빨간 부채꼴: 안에 있으면 피해 + 밀려남
   yield G.delay;                                   // 1초
-  const n = G.min + Math.floor(Math.random() * (G.max - G.min + 1)); // 파편 5~7개
-  fanShot(w, b, dir, n, G.arc, G.speed, G.dmg, { r: G.r, color: '#9fe8c8', push: G.push });
-  for (const s of w.shots.slice(-n)) {             // 파편마다 속도를 조금씩 다르게 (다양한 파편)
-    const k = G.speedMin + Math.random() * (G.speedMax - G.speedMin);
-    s.vx *= k;
-    s.vy *= k;
-  }
+  w.fx.push({ kind: 'gust', x: b.x, y: b.y, dir, range: G.range, arc: G.arc, t: 0.35, dur: 0.35 }); // 바람이 휩쓰는 모습
   b.pose = 'idle';
   yield G.recover;
 }
