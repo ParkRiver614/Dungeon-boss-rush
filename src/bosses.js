@@ -67,7 +67,7 @@ function* slam(b, w) {
   }
   b.z = 0;
   b.untargetable = false;
-  radialShot(w, b.x, b.y, S.shards, S.shardSpeed, S.shardDmg, { r: S.shardR, color: '#b08850' }); // 파편 8방향
+  radialShot(w, b.x, b.y, S.shards, S.shardSpeed, S.shardDmg, { r: S.shardR, sprite: 'shard' }); // 돌조각 8방향
   b.pose = 'stun';
   yield S.rest;                                             // 착지 후 1초 멈춤 = 때릴 틈
 }
