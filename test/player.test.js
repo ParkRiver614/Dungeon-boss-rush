@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPlayer, updatePlayer, damagePlayer, tryDash, cooldowns, cdText } from '../src/player.js';
 import { PLAYER } from '../src/data.js';
+import { fanHit } from '../src/engine.js';
 
 const fakeInput = (...codes) => ({
   keys: new Set(codes), mouse: { x: 0, y: 0 },
@@ -59,4 +60,13 @@ test('cooldown text: whole seconds above 1, tenths below, never ".0"', () => {
   assert.equal(cdText(0.96), '1');
   assert.equal(cdText(0.42), '.5');
   assert.equal(cdText(0.01), '.1');
+});
+test('basic attack reaches a boss whose edge is 44px away (longer reach)', () => {
+  const p = createPlayer();
+  const input = { ...fakeInput(), consumeClick: b => b === 0, mouse: { x: p.x + 100, y: p.y } };
+  const swing = updatePlayer(p, input, 0.01);
+  assert.ok(swing && !swing.skill);
+  const boss = { x: p.x + 44 + 18, y: p.y, r: 18 };
+  assert.equal(fanHit(swing, boss), true);
+  assert.equal(fanHit(swing, { ...boss, x: boss.x + 10 }), false, 'but not unlimited');
 });
