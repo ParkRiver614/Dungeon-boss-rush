@@ -59,30 +59,48 @@ function update(dt) {
       boss.flash = 0.08;
       addNumber(world, boss.x, boss.y - boss.r - boss.z, swing.dmg, swing.skill ? '#ffd166' : '#ffffff');
     }
-    if (swing.skill) skillFx(swing, hit);
+    attackFx(swing, hit);
   }
   updateBoss(boss, world, dt);
   updateWorld(world, dt);
 }
 
-// ---- 스킬 이펙트 (그리기 전용이라 숫자는 여기 둔다) ----
+// ---- 공격 이펙트 (그리기 전용이라 숫자는 여기 둔다) ----
+// 스킬은 크게, 평타는 맞혔을 때만 작게.
+
+const ATTACK_FX = {
+  skill: { ring: true, sparksOnSwing: 18, sparkLife: 0.55, sparkSize: 4, gold: true,
+           impact: 1, impactLife: 0.25, shake: 0.18, shakeMiss: 2, shakeHit: 4 },
+  basic: { ring: false, sparksOnHit: 6, sparkLife: 0.25, sparkSize: 2, gold: false,
+           impact: 0.55, impactLife: 0.15, shake: 0.08, shakeMiss: 0, shakeHit: 1.5 },
+};
 
 let shakeT = 0, shakePow = 0;            // 화면 흔들림: 남은 시간, 세기
 
-function skillFx(s, hit) {
-  const a = Math.atan2(s.dir.y, s.dir.x);
-  world.fx.push({ kind: 'ring', x: player.x, y: player.y, r: s.range, t: 0.45, dur: 0.45 }); // 금색 충격파 + 섬광
-  for (let i = 0; i < 18; i++) {                                                            // 휘두른 쪽으로 불꽃
-    const ang = a + (Math.random() - 0.5) * s.arc;
+function sparks(x, y, angle, arc, n, c) {
+  for (let i = 0; i < n; i++) {
+    const ang = angle + (Math.random() - 0.5) * arc;
     const speed = 120 + Math.random() * 180;
-    world.fx.push({ kind: 'spark', x: player.x, y: player.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, t: 0.55, dur: 0.55 });
+    world.fx.push({ kind: 'spark', x, y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+                    t: c.sparkLife, dur: c.sparkLife, size: c.sparkSize, gold: c.gold });
   }
-  if (hit) world.fx.push({ kind: 'impact', x: boss.x, y: boss.y - boss.z, t: 0.25, dur: 0.25 }); // 맞은 자리 빛줄기
-  shakeT = 0.18;
-  shakePow = hit ? 4 : 2;
 }
 
-function drawSkillFx() {
+function attackFx(s, hit) {
+  const c = s.skill ? ATTACK_FX.skill : ATTACK_FX.basic;
+  const a = Math.atan2(s.dir.y, s.dir.x);
+  if (c.ring) world.fx.push({ kind: 'ring', x: player.x, y: player.y, r: s.range, t: 0.45, dur: 0.45 }); // 충격파 + 섬광
+  if (c.sparksOnSwing) sparks(player.x, player.y, a, s.arc, c.sparksOnSwing, c);                          // 휘두른 쪽으로 불꽃
+  if (hit) {
+    const hx = boss.x - s.dir.x * boss.r, hy = boss.y - boss.z - s.dir.y * boss.r;   // 보스 몸에서 칼이 닿은 쪽
+    world.fx.push({ kind: 'impact', x: hx, y: hy, t: c.impactLife, dur: c.impactLife, scale: c.impact });
+    if (c.sparksOnHit) sparks(hx, hy, a, Math.PI * 0.8, c.sparksOnHit, c);          // 맞은 자리에서 튀는 불똥
+  }
+  const pow = hit ? c.shakeHit : c.shakeMiss;
+  if (pow) { shakeT = c.shake; shakePow = pow; }
+}
+
+function drawAttackFx() {
   for (const f of world.fx) {
     const k = 1 - f.t / f.dur;           // 0(시작) → 1(끝)
     if (f.kind === 'ring') {
@@ -100,17 +118,18 @@ function drawSkillFx() {
     } else if (f.kind === 'spark') {
       const e = f.dur - f.t;             // 지난 시간
       ctx.globalAlpha = 1 - k * k;
-      ctx.fillStyle = k < 0.4 ? '#fff3c4' : '#ffb020';
-      ctx.fillRect(f.x + f.vx * e * (1 - k * 0.5) - 2, f.y + f.vy * e * (1 - k * 0.5) - 2, 4, 4);
+      ctx.fillStyle = f.gold ? (k < 0.4 ? '#fff3c4' : '#ffb020') : (k < 0.5 ? '#ffffff' : '#c9c4d6');
+      ctx.fillRect(f.x + f.vx * e * (1 - k * 0.5) - f.size / 2, f.y + f.vy * e * (1 - k * 0.5) - f.size / 2, f.size, f.size);
       ctx.globalAlpha = 1;
     } else if (f.kind === 'impact') {
+      const s = f.scale;
       ctx.strokeStyle = `rgba(255,243,196,${1 - k})`;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1 + s;
       ctx.beginPath();
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4 + 0.4;
-        ctx.moveTo(f.x + Math.cos(a) * (6 + 10 * k), f.y + Math.sin(a) * (6 + 10 * k));
-        ctx.lineTo(f.x + Math.cos(a) * (14 + 22 * k), f.y + Math.sin(a) * (14 + 22 * k));
+        ctx.moveTo(f.x + Math.cos(a) * (6 + 10 * k) * s, f.y + Math.sin(a) * (6 + 10 * k) * s);
+        ctx.lineTo(f.x + Math.cos(a) * (14 + 22 * k) * s, f.y + Math.sin(a) * (14 + 22 * k) * s);
       }
       ctx.stroke();
     }
@@ -233,7 +252,7 @@ function draw() {
   if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakePow * 2, (Math.random() - 0.5) * shakePow * 2); // 화면 흔들림 (UI는 안 흔들림)
   drawTelegraphs();
   drawActors();
-  drawSkillFx();
+  drawAttackFx();
   for (const s of world.shots) {
     if (s.sprite) {                          // 그림이 있는 탄(던진 돌)은 빙글빙글 돌며 날아간다
       ctx.save();
