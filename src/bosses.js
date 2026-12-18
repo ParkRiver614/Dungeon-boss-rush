@@ -4,7 +4,7 @@
 // 그래서 패턴 코드를 위에서 아래로 "예고 → 기다림 → 공격 → 쉼" 순서대로 읽을 수 있다.
 import { BOSSES, ARENA } from './data.js';
 import { clamp, dirTo } from './engine.js';
-import { meleeFan, circleSlam, lineThrow, radialShot, fanShot } from './patterns.js';
+import { meleeFan, circleSlam, lineThrow, radialShot, fanShot, homingHazard } from './patterns.js';
 
 export function createBoss(id) {
   const d = BOSSES[id];
@@ -82,10 +82,65 @@ function* throwRock(b, w) {
   yield T.recover;
 }
 
+// ---------------- 바람 정령 ----------------
+
+function windNormal(b, w, dt) {
+  const S = BOSSES.wind;
+  const p = w.player;
+  const dist = Math.hypot(p.x - b.x, p.y - b.y);
+  b.face = dirTo(b, p);
+  if (dist < S.keepAway) step(b, { x: -b.face.x, y: -b.face.y }, S.speed * dt); // 가까우면 뒤로 떠서 거리를 벌린다
+  else if (dist > S.approach) step(b, b.face, S.speed * dt);                     // 너무 멀면 조금 다가온다
+  b.moving = dist < S.keepAway || dist > S.approach;
+  if (b.cd <= 0) start(b, windShard(b, w));                                      // 1.5초마다 파편
+}
+
+function* windShard(b, w) {
+  const N = BOSSES.wind.shard;
+  b.cd = N.every;                                  // 다음 파편까지
+  const dir = dirTo(b, w.player);                  // 방향 고정
+  b.face = dir;
+  b.pose = 'charge';                               // 손에 바람이 모인다
+  lineThrow(w, b, dir, N.len, N.w, N.delay, 0);    // 얇은 빨간 경고선
+  yield N.delay;                                   // 0.4초
+  fanShot(w, b, dir, 1, 0, N.speed, N.dmg, { r: 4, color: '#c9fff0' });
+}
+
+function* gust(b, w) {
+  const G = BOSSES.wind.gust;
+  const dir = dirTo(b, w.player);                  // 방향 고정
+  b.face = dir;
+  b.pose = 'raise';                                // 한 팔을 든다
+  meleeFan(w, b, dir, G.range, G.arc, G.delay, 0); // 넓은 빨간 부채꼴 (경고)
+  yield G.delay;                                   // 1초
+  const n = G.min + Math.floor(Math.random() * (G.max - G.min + 1)); // 파편 5~7개
+  fanShot(w, b, dir, n, G.arc, G.speed, G.dmg, { r: 5, color: '#9fe8c8', push: G.push });
+  for (const s of w.shots.slice(-n)) {             // 파편마다 속도를 조금씩 다르게 (다양한 파편)
+    const k = 0.8 + Math.random() * 0.4;
+    s.vx *= k;
+    s.vy *= k;
+  }
+  b.pose = 'idle';
+  yield G.recover;
+}
+
+function* tornado(b, w) {
+  if (w.hazards.some(h => h.kind === 'tornado')) { yield* gust(b, w); return; } // 회오리는 한 번에 하나만
+  const T = BOSSES.wind.tornado;
+  b.pose = 'push';                                 // 두 팔을 앞으로 뻗는다
+  const at = { x: b.x + b.face.x * 30, y: b.y + b.face.y * 30 };
+  circleSlam(w, at.x, at.y, T.r + 6, T.delay, 0);  // 생길 자리에 빨간 원 (경고)
+  yield T.delay;
+  homingHazard(w, at.x, at.y, T.speed, T.life, T.dmg, T.tickCd, { r: T.r });  // 6초 동안 따라다닌다
+  b.pose = 'idle';
+  yield T.recover;
+}
+
 // ---------------- 공통 ----------------
 
 const AI = {
   golem: { normal: golemNormal, patterns: { 강하: slam, 쓰로잉: throwRock } },
+  wind: { normal: windNormal, patterns: { 돌풍: gust, 회오리: tornado } },
 };
 
 export function updateBoss(b, w, dt) {

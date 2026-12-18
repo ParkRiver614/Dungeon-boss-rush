@@ -6,7 +6,8 @@ const P_PLAYER = {
   h: '#6b3f22', s: '#f2c69b', e: '#1a1a2a', b: '#3f6fd8', y: '#c9a03a', p: '#2c2c44', d: '#5a3a22',
 };
 const P_SWORD = { w: '#cfd6e6', W: '#ffffff', g: '#c9a03a', n: '#5a3a22' };
-const P_ROCK = { k: '#2b2118', r: '#7a5c3c', l: '#a88456', m: '#5d8a3c', e: '#ffcf4a' };
+const P_WIND = { o: '#1d6b66', l: '#d8fff4', c: '#7fe0c8', e: '#0e2a3a', w: '#4fb8a8' };
+const P_ROCK ={ k: '#2b2118', r: '#7a5c3c', l: '#a88456', m: '#5d8a3c', e: '#ffcf4a' };
 
 const golemTop = [
   '......kkkkkkkk......',
@@ -51,6 +52,16 @@ export const SPRITES = {
     pal: P_ROCK,
     rows: ['..kkkkkk..', '.krrllrrk.', 'krrllllrrk', 'krrrrrrrrk', 'krkrrrrrrk', 'krrrrrkrrk', '.krrrrrrk.', '..kkkkkk..'],
   },
+
+  // 바람 정령: 왼쪽 절반만 적고 좌우로 뒤집어 붙인다 (좌우 대칭)
+  wind: {
+    pal: P_WIND,
+    rows: [
+      '....oooo', '...ollll', '..ollccc', '.olccccc', '.olceecc', '.olceecc', '.olccccc', '..olcccc',
+      '..olcccc', '...olccc', '...owwcc', '....owwc', '....owww', '.....oww', '......ow', '.......o',
+    ].map(half => half + [...half].reverse().join('')),
+  },
+  windArm: { pal: P_WIND, rows: ['.oo.', 'olco', 'occo', 'occo', '.oo.', '.o..'] },
 
   // 버프 아이콘 (9x9, 1배로 그림)
   iconSkill: {
@@ -186,4 +197,54 @@ export function drawGolem(ctx, b, time) {
       ctx.fillRect(b.x + Math.cos(a) * 12 - 1, top - 6 + Math.sin(a) * 4 - 1, 3, 3);
     }
   }
+}
+
+// ---------------- 바람 정령 ----------------
+
+export function drawWind(ctx, b, time) {
+  const white = b.flash > 0;
+  const float = Math.sin(time * 3) * 3;      // 둥둥 떠 있다
+
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(b.x, b.y + 12, 11 - float * 0.5, 4, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const top = Math.round(b.y - 22 + float);
+  drawSprite(ctx, 'wind', b.x - 16, top, { white });
+
+  // 팔(바람 갈래): 자세에 따라 옮긴다
+  const f = b.face, wave = Math.sin(time * 3 + 1) * 2;
+  let L = { x: 0, y: wave }, R = { x: 0, y: -wave };
+  if (b.pose === 'charge') R = { x: f.x * 6, y: f.y * 6 };         // 한 손을 앞으로, 바람을 모은다
+  if (b.pose === 'raise') R = { x: 2, y: -12 };                     // 돌풍: 한 팔을 든다
+  if (b.pose === 'push') L = R = { x: f.x * 8, y: f.y * 8 };       // 회오리: 두 팔을 앞으로
+  const shoulderY = top + 10;
+  drawSprite(ctx, 'windArm', b.x - 21 + L.x, shoulderY + L.y, { white });
+  drawSprite(ctx, 'windArm', b.x + 13 + R.x, shoulderY + R.y, { white });
+
+  if (b.pose === 'charge' || b.pose === 'raise') {                  // 손에 모이는 바람 구슬
+    const pulse = 3 + Math.sin(time * 20);
+    ctx.fillStyle = 'rgba(216,255,244,0.85)';
+    ctx.beginPath();
+    ctx.arc(b.x + 17 + R.x, shoulderY + R.y + 10, pulse, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// 회오리: 아래는 좁고 위는 넓은 줄을 쌓고, 줄마다 다른 박자로 흔든다.
+export function drawTornado(ctx, h, time) {
+  ctx.globalAlpha = Math.min(1, h.life / 0.5, (h.maxLife - h.life) / 0.3); // 생길 때·사라질 때 흐리게
+  const base = h.y + h.r * 0.6;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(h.x, base, h.r, h.r * 0.35, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < 10; i++) {
+    const w = 6 + i * 2.4;
+    const x = h.x + Math.sin(time * 10 + i * 0.8) * (1 + i * 0.5);
+    ctx.fillStyle = i % 2 ? '#d8fff4' : '#7fe0c8';
+    ctx.fillRect(Math.round(x - w / 2), Math.round(base - 3 - i * 3), Math.round(w), 3);
+  }
+  ctx.globalAlpha = 1;
 }

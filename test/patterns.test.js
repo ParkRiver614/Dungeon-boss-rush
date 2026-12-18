@@ -1,9 +1,66 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, updateWorld, fanShot, radialShot, circleSlam } from '../src/patterns.js';
+import { createWorld, updateWorld, fanShot, radialShot, circleSlam, homingHazard } from '../src/patterns.js';
 import { createBoss, updateBoss } from '../src/bosses.js';
-import { createPlayer } from '../src/player.js';
-import { BOSSES } from '../src/data.js';
+import { createPlayer, updatePlayer } from '../src/player.js';
+import { BOSSES, PLAYER, ARENA } from '../src/data.js';
+
+const still = { keys: new Set(), mouse: { x: 0, y: 0 }, pressed: () => false, consumeClick: () => false };
+
+test('homing hazard (tornado) follows the player but is slower', () => {
+  const T = BOSSES.wind.tornado;
+  assert.ok(T.speed < PLAYER.speed);
+  const p = createPlayer();
+  const w = createWorld(p, null);
+  p.x = 400; p.y = 200;
+  homingHazard(w, 100, 200, T.speed, T.life, T.dmg, T.tickCd);
+  updateWorld(w, 1);
+  assert.ok(Math.abs(w.hazards[0].x - (100 + T.speed)) < 1e-9);
+  assert.equal(w.hazards[0].y, 200);
+});
+
+test('homing hazard hurts at most once per tickCd, then disappears after life', () => {
+  const T = BOSSES.wind.tornado;
+  const p = createPlayer();
+  const w = createWorld(p, null);
+  homingHazard(w, p.x, p.y, 0, T.life, 1, T.tickCd);
+  const run = s => { for (let t = 0; t < s - 1e-9; t += 0.05) { p.invT = 0; updateWorld(w, 0.05); } };
+  run(0.95);
+  assert.equal(p.hp, p.maxHp - 1);
+  run(0.1);
+  assert.equal(p.hp, p.maxHp - 2);
+  run(T.life);
+  assert.equal(w.hazards.length, 0);
+});
+
+test('a shot with push knocks the player back by that much, never out of the arena', () => {
+  const p = createPlayer();
+  const w = createWorld(p, null);
+  const x0 = p.x;
+  fanShot(w, { x: p.x - 1, y: p.y }, { x: 1, y: 0 }, 1, 0, 10, 1, { push: 40 });
+  updateWorld(w, 0.01);
+  for (let t = 0; t < PLAYER.knockTime + 0.1; t += 0.01) updatePlayer(p, still, 0.01);
+  assert.ok(Math.abs(p.x - (x0 + 40)) < 0.5, `moved ${p.x - x0}`);
+
+  const q = createPlayer();
+  const w2 = createWorld(q, null);
+  q.x = ARENA.w - ARENA.wall - q.r - 5;              // 벽 바로 앞
+  fanShot(w2, { x: q.x - 1, y: q.y }, { x: 1, y: 0 }, 1, 0, 10, 1, { push: 40 });
+  updateWorld(w2, 0.01);
+  for (let t = 0; t < PLAYER.knockTime + 0.1; t += 0.01) updatePlayer(q, still, 0.01);
+  assert.equal(q.x, ARENA.w - ARENA.wall - q.r);
+});
+
+test('wind spirit backs away when the player comes close', () => {
+  const p = createPlayer();
+  const b = createBoss('wind');
+  const w = createWorld(p, b);
+  b.cd = 99; b.patternT = 99;                        // 공격 없이 움직임만 본다
+  p.x = b.x; p.y = b.y + BOSSES.wind.keepAway - 30;
+  const d0 = Math.hypot(p.x - b.x, p.y - b.y);
+  for (let t = 0; t < 0.5; t += 0.05) updateBoss(b, w, 0.05);
+  assert.ok(Math.hypot(p.x - b.x, p.y - b.y) > d0 + 10);
+});
 
 const deg = s => Math.atan2(s.vy, s.vx) * 180 / Math.PI;
 
@@ -35,9 +92,9 @@ test('telegraph deals damage only after its delay', () => {
   assert.equal(w.telegraphs.length, 0);
 });
 
-test('golem rests at least 2s between patterns (100 patterns)', () => {
+for (const id of ['golem', 'wind']) test(`${id} rests at least 2s between patterns (100 patterns)`, () => {
   const p = createPlayer();
-  const b = createBoss('golem');
+  const b = createBoss(id);
   const w = createWorld(p, b);
   const dt = 0.05;
   let t = 0, prev = null, lastEnd = null, starts = 0, minGap = Infinity;

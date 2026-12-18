@@ -1,9 +1,11 @@
-import { ARENA } from './data.js';
+import { ARENA, BOSS_ORDER } from './data.js';
 import { createInput, fanHit } from './engine.js';
 import { createPlayer, updatePlayer, cooldowns } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
-import { drawSprite, drawPlayer, drawGolem } from './sprites.js';
+import { drawSprite, drawPlayer, drawGolem, drawWind, drawTornado } from './sprites.js';
+
+const DRAW_BOSS = { golem: drawGolem, wind: drawWind };
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -11,12 +13,21 @@ ctx.imageSmoothingEnabled = false;   // 픽셀 그림이 흐려지지 않게
 const input = createInput(canvas);
 let time = 0;                        // 애니메이션용 시계
 
-let player, boss, world;
-function reset() {
-  player = createPlayer();
-  boss = createBoss('golem');
+// 테스트용: 주소에 ?boss=wind 처럼 붙이면 그 보스부터 시작한다.
+const firstBoss = Math.max(0, BOSS_ORDER.indexOf(new URLSearchParams(location.search).get('boss')));
+
+let player, boss, world, stage;
+function startStage(i) {                 // i번째 보스와 싸움 시작 (플레이어 체력은 그대로)
+  stage = i;
+  const fresh = createPlayer();
+  player.x = fresh.x; player.y = fresh.y;
+  boss = createBoss(BOSS_ORDER[i]);
   world = createWorld(player, boss);
   input.clear();
+}
+function reset() {                       // 죽으면 처음 보스부터
+  player = createPlayer();
+  startStage(firstBoss);
 }
 reset();
 
@@ -28,7 +39,10 @@ if (new URLSearchParams(location.search).has('e2e')) {
 function update(dt) {
   time += dt;
   if (player.hp <= 0 || boss.hp <= 0) {
-    if (input.pressed('Enter')) reset();
+    if (input.pressed('Enter')) {
+      if (player.hp > 0 && stage + 1 < BOSS_ORDER.length) startStage(stage + 1);
+      else reset();
+    }
     return;
   }
   const swing = updatePlayer(player, input, dt);
@@ -79,7 +93,8 @@ function drawTelegraphs() {
 // 화면 아래쪽에 있는 것을 나중에 그려야 앞에 있는 것처럼 보인다.
 function drawActors() {
   const actors = [{ y: player.y, draw: () => drawPlayer(ctx, player, time) }];
-  if (boss.hp > 0) actors.push({ y: boss.y, draw: () => drawGolem(ctx, boss, time) });
+  if (boss.hp > 0) actors.push({ y: boss.y, draw: () => DRAW_BOSS[boss.id](ctx, boss, time) });
+  for (const h of world.hazards) if (h.kind === 'tornado') actors.push({ y: h.y, draw: () => drawTornado(ctx, h, time) });
   actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
 }
 
@@ -135,7 +150,8 @@ function drawHud() {
     ctx.font = '20px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
     ctx.fillText(player.hp <= 0 ? '쓰러졌다' : '보스 처치!', ARENA.w / 2, ARENA.h / 2);
     ctx.font = '10px monospace';
-    ctx.fillText('Enter: 다시 하기', ARENA.w / 2, ARENA.h / 2 + 20);
+    const next = player.hp > 0 && stage + 1 < BOSS_ORDER.length;
+    ctx.fillText(next ? 'Enter: 다음 보스' : 'Enter: 처음부터', ARENA.w / 2, ARENA.h / 2 + 20);
   }
 }
 

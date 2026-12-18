@@ -25,7 +25,11 @@ export const PLAYER = {
   dashCd: 1,        // 회피 1회 충전 시간
   dashes: 1,        // 연속 회피 횟수
   hitInv: 0.6,      // 맞은 뒤 잠깐 무적 (연속으로 맞는 것 방지)
+  knockTime: 0.15,  // 밀려나는 데 걸리는 시간
 };
+
+// 보스 순서 (앞에서부터 싸운다)
+export const BOSS_ORDER = ['golem', 'wind'];
 
 // 보스. delay = 빨간 예고가 보이는 시간, dmg = 피해, arc = 부채꼴 각도(도)
 // gap ~ gap+gapRand 초 = 큰 패턴이 끝나고 다음 큰 패턴까지 쉬는 시간 (평소 공격은 그 사이에도 함)
@@ -35,5 +39,13 @@ export const BOSSES = {
     punch: { reach: 40, range: 50, arc: 100, delay: 0.5, dmg: 1, recover: 0.4, cd: 1 },
     slam:  { delay: 1.2, crouch: 0.4, r: 44, dmg: 2, shards: 8, shardSpeed: 150, shardDmg: 1, rest: 1 },
     throw: { delay: 1, len: 700, w: 22, dmg: 2, speed: 380, recover: 0.5 }, // w = 경고 직선 폭 = 돌 지름
+  },
+  wind: {
+    name: '바람 정령', hp: 420, r: 14, speed: 70, gap: 2, gapRand: 1.2,
+    keepAway: 130,  // 플레이어가 이보다 가까우면 뒤로 물러난다
+    approach: 240,  // 이보다 멀면 조금 다가온다
+    shard:   { every: 1.5, delay: 0.4, len: 300, w: 6, speed: 230, dmg: 1 },               // 평소: 바람 파편
+    gust:    { delay: 1, range: 240, arc: 70, min: 5, max: 7, speed: 210, dmg: 1, push: 40, recover: 0.4 },
+    tornado: { delay: 0.8, r: 14, speed: 110, life: 6, dmg: 1, tickCd: 1, recover: 0.4 },  // 플레이어(180)보다 느림
   },
 };
