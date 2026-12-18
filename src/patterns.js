@@ -2,7 +2,7 @@
 // 그래서 마지막 보스(검사)도 앞 보스들의 패턴을 그대로 다시 쓸 수 있다.
 import { ARENA } from './data.js';
 import { circleHit, fanHit, lineHit, norm } from './engine.js';
-import { damagePlayer } from './player.js';
+import { damagePlayer, knockback } from './player.js';
 
 const RAD = Math.PI / 180;
 
@@ -67,6 +67,13 @@ export function radialShot(world, x, y, count, speed, dmg, opts = {}) {
   for (let i = 0; i < count; i++) shot(world, x, y, i * 2 * Math.PI / count, speed, dmg, opts);
 }
 
+// ---- 바닥에 남는 것 ----
+
+// 플레이어를 speed 로 따라다니는 것 (회오리). life 초 뒤 사라지고, 닿으면 tickCd 초에 한 번 dmg.
+export function homingHazard(world, x, y, speed, life, dmg, tickCd, opts = {}) {
+  world.hazards.push({ kind: 'tornado', x, y, r: 14, speed, life, maxLife: life, dmg, tickCd, tickT: 0, ...opts });
+}
+
 // ---- 매 프레임 ----
 
 const HIT = { circle: circleHit, line: lineHit, fan: fanHit };
@@ -87,10 +94,25 @@ export function updateWorld(world, dt) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     // 무적이면 탄이 몸을 그냥 통과한다 (회피로 뚫고 지나가기).
-    if (circleHit(s, p) && hurt(world, s.dmg)) s.dead = true;
+    if (circleHit(s, p) && hurt(world, s.dmg)) {
+      s.dead = true;
+      if (s.push) knockback(p, { x: s.vx, y: s.vy }, s.push);   // 돌풍 파편: 날아온 방향으로 밀려남
+    }
   }
   // 경기장 밖으로 나간 탄은 지운다 (오래 싸워도 느려지지 않게).
   world.shots = world.shots.filter(s => !s.dead && s.x > -20 && s.x < ARENA.w + 20 && s.y > -20 && s.y < ARENA.h + 20);
+
+  for (const h of world.hazards) {
+    h.life -= dt;
+    h.tickT -= dt;
+    if (h.speed) {                                           // 플레이어 쪽으로 천천히 따라간다
+      const d = norm(p.x - h.x, p.y - h.y);
+      h.x += d.x * h.speed * dt;
+      h.y += d.y * h.speed * dt;
+    }
+    if (h.tickT <= 0 && circleHit(h, p) && hurt(world, h.dmg)) h.tickT = h.tickCd;
+  }
+  world.hazards = world.hazards.filter(h => h.life > 0);
 
   for (const f of world.fx) f.t -= dt;
   world.fx = world.fx.filter(f => f.t > 0);

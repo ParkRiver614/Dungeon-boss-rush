@@ -13,6 +13,7 @@ export function createPlayer() {
     atkT: 0, skillT: 0,        // 공격/스킬 남은 쿨타임
     dashT: 0, dashCdT: 0,      // 대시 남은 시간 / 다음 회피 충전까지
     invT: 0,                   // 남은 무적 시간
+    knockV: { x: 0, y: 0 }, knockT: 0,  // 밀려나는 속도 / 남은 시간
     swing: null,               // 그리기용: 마지막 공격
   };
 }
@@ -25,6 +26,13 @@ export function tryDash(p, dir) {
   p.dashT = PLAYER.dashTime;
   p.invT = Math.max(p.invT, p.iframe);
   return true;
+}
+
+// dir 방향으로 dist 만큼, knockTime 동안 부드럽게 밀려난다.
+export function knockback(p, dir, dist) {
+  const d = norm(dir.x, dir.y);
+  p.knockV = { x: d.x * dist / PLAYER.knockTime, y: d.y * dist / PLAYER.knockTime };
+  p.knockT = PLAYER.knockTime;
 }
 
 export function damagePlayer(p, n) {
@@ -66,9 +74,11 @@ export function updatePlayer(p, input, dt) {
   const dashing = p.dashT > 0;
   const v = dashing ? PLAYER.dashSpeed : p.speed;
   const d = dashing ? p.dashDir : move;
-  const m = ARENA.wall + p.r;
-  p.x = clamp(p.x + d.x * v * dt, m, ARENA.w - m);
-  p.y = clamp(p.y + d.y * v * dt, m, ARENA.h - m);
+  const kt = clamp(p.knockT, 0, dt);           // 이번 프레임에 밀려날 시간
+  p.knockT -= dt;
+  const m = ARENA.wall + p.r;                  // 벽 밖으로는 못 나간다
+  p.x = clamp(p.x + d.x * v * dt + p.knockV.x * kt, m, ARENA.w - m);
+  p.y = clamp(p.y + d.y * v * dt + p.knockV.y * kt, m, ARENA.h - m);
 
   // 쿨타임이 끝났을 때만 클릭을 꺼내 쓴다 → 조금 일찍 누른 클릭도 씹히지 않는다.
   let swing = null;
