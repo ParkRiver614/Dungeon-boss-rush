@@ -3,10 +3,13 @@ import { createInput, fanHit } from './engine.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
+import { drawSprite, drawPlayer, drawGolem } from './sprites.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;   // 픽셀 그림이 흐려지지 않게
 const input = createInput(canvas);
+let time = 0;                        // 애니메이션용 시계
 
 let player, boss, world;
 function reset() {
@@ -18,6 +21,7 @@ function reset() {
 reset();
 
 function update(dt) {
+  time += dt;
   if (player.hp <= 0 || boss.hp <= 0) {
     if (input.pressed('Enter')) reset();
     return;
@@ -64,38 +68,17 @@ function drawTelegraphs() {
       shapePath(f.tg, 1);
       ctx.fillStyle = `rgba(255,230,200,${f.t / 0.15 * 0.6})`; ctx.fill();
     } else if (f.kind === 'rock') {
-      const d = (1 - f.t / f.dur) * f.len;
-      ctx.fillStyle = '#8a6a44';
-      ctx.fillRect(f.x + f.dir.x * d - 9, f.y + f.dir.y * d - 9, 18, 18);
+      const d = (1 - f.t / f.dur) * f.len;   // 던진 돌이 직선을 따라 날아간다
+      drawSprite(ctx, 'rock', f.x + f.dir.x * d - 10, f.y + f.dir.y * d - 8);
     }
   }
 }
 
-function drawBoss() {
-  if (boss.hp <= 0) return;
-  const b = boss;
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';                            // 그림자
-  ctx.beginPath(); ctx.ellipse(b.x, b.y + b.r * 0.8, b.r, b.r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
-  const h = b.pose === 'crouch' ? b.r * 1.5 : b.r * 2;
-  ctx.fillStyle = b.flash > 0 ? '#fff' : b.pose === 'stun' ? '#6d5a44' : '#8a6a44';
-  ctx.fillRect(b.x - b.r, b.y + b.r - h - b.z, b.r * 2, h);
-  if (b.pose === 'raise' || b.pose === 'lift') {               // 팔 들기
-    ctx.fillStyle = '#a7835a';
-    ctx.fillRect(b.x - 4 + b.face.x * 12, b.y - b.r - 10 - b.z, 8, 12);
-  }
-}
-
-function drawPlayer() {
-  const p = player;
-  if (p.swing && p.swing.t > 0) {
-    shapePath({ shape: 'fan', ...p.swing, x: p.x, y: p.y }, 1);
-    ctx.fillStyle = p.swing.skill ? 'rgba(255,220,120,0.6)' : 'rgba(255,255,255,0.45)';
-    ctx.fill();
-  }
-  ctx.globalAlpha = p.invT > 0 && Math.floor(p.invT * 20) % 2 ? 0.4 : 1;
-  ctx.fillStyle = '#6fb3ff';
-  ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
-  ctx.globalAlpha = 1;
+// 화면 아래쪽에 있는 것을 나중에 그려야 앞에 있는 것처럼 보인다.
+function drawActors() {
+  const actors = [{ y: player.y, draw: () => drawPlayer(ctx, player, time) }];
+  if (boss.hp > 0) actors.push({ y: boss.y, draw: () => drawGolem(ctx, boss, time) });
+  actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
 }
 
 function drawHud() {
@@ -121,8 +104,7 @@ function draw() {
   ctx.fillRect(ARENA.wall, ARENA.wall, ARENA.w - ARENA.wall * 2, ARENA.h - ARENA.wall * 2);
 
   drawTelegraphs();
-  drawBoss();
-  drawPlayer();
+  drawActors();
   for (const s of world.shots) { ctx.fillStyle = s.color; ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2); }
   ctx.font = '10px monospace'; ctx.textAlign = 'center';
   for (const n of world.numbers) { ctx.fillStyle = n.color; ctx.fillText(n.text, n.x, n.y); }

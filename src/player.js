@@ -48,6 +48,7 @@ export function updatePlayer(p, input, dt) {
     (k.has('KeyD') || k.has('ArrowRight')) - (k.has('KeyA') || k.has('ArrowLeft')),
     (k.has('KeyS') || k.has('ArrowDown')) - (k.has('KeyW') || k.has('ArrowUp')),
   );
+  p.moving = !!(move.x || move.y);
   p.face = norm(input.mouse.x - p.x, input.mouse.y - p.y);
   if (!p.face.x && !p.face.y) p.face = { x: 0, y: -1 };
 
@@ -70,7 +71,7 @@ export function updatePlayer(p, input, dt) {
     swing = { range: PLAYER.atkRange, arc: PLAYER.atkArc * RAD, dmg: Math.round(p.atk), skill: false };
   }
   if (swing) {
-    Object.assign(swing, { x: p.x, y: p.y, dir: { ...p.face }, t: 0.12 });
+    Object.assign(swing, { x: p.x, y: p.y, dir: { ...p.face }, t: PLAYER.swingTime, dur: PLAYER.swingTime });
     p.swing = swing;
   }
   return swing;

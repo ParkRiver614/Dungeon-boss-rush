@@ -15,6 +15,7 @@ export const PLAYER = {
   skillCd: 4,
   skillRange: 52,
   skillArc: 200,
+  swingTime: 0.15,  // 칼 휘두르는 애니메이션 길이
   dashSpeed: 520,
   dashTime: 0.18,
   iframe: 0.25,     // 회피 무적 시간
