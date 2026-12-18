@@ -29,9 +29,10 @@ test('TC-009 스킬 쿨타임 중 연타해도, 끝날 때 저절로 나가지 �
 
 test('TC-009b 쿨타임이 끝나기 직전에 누른 클릭은 씹히지 않는다', async ({ page }) => {
   await rightClick(page);
-  const left = await page.evaluate(() => window.__game.player.skillT);
-  await page.waitForTimeout(left * 1000 - 60);              // 끝나기 0.06초 전에 누른다
-  await rightClick(page);
-  await page.waitForTimeout(300);
-  expect(await page.evaluate(() => window.__game.player.skillT)).toBeGreaterThan(PLAYER.skillCd - 0.5);
+  // 실제 시간이 아니라 게임 시간 기준으로: 쿨타임이 0.1초 미만 남았을 때 누른다
+  // (PC가 바쁘면 게임 시간이 실제 시간보다 느리게 흘러서, 실제 시간으로 재면 어긋난다)
+  await page.waitForFunction(() => window.__game.player.skillT < 0.1, null, { polling: 'raf' });
+  await page.locator('#game').click({ button: 'right', position: { x: 900, y: 300 } });
+  // 쿨타임이 끝나면 그 클릭으로 스킬이 나가야 한다 (씹히면 skillT 가 계속 내려가 음수)
+  await page.waitForFunction(cd => window.__game.player.skillT > cd - 0.5, PLAYER.skillCd, { timeout: 2000 });
 });
