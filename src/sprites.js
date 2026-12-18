@@ -48,7 +48,11 @@ export const SPRITES = {
   golem:     { pal: P_ROCK, rows: [...golemTop, '...krrrk....krrrk...', '...krlrk....krlrk...', '...kkkkk....kkkkk...'] },
   golemWalk: { pal: P_ROCK, rows: [...golemTop, '...krrrk....krrrk...', '...kkkkk....krlrk...', '............kkkkk...'] },
   golemArm: { pal: P_ROCK, rows: ['.kkk.', 'krrrk', 'krlrk', 'krrrk', 'krrrk', 'kllrk', 'klllk', '.kkk.'] },
-  shard: { pal: P_ROCK, rows: ['..k.', '.klk', 'krrk', 'kkk.'] },   // 강하 착지 파편 (작은 돌조각)
+  // 강하 착지 파편: 어두운 바닥 위에서 보이도록 밝은 모래색 돌조각
+  shard: {
+    pal: { k: '#6b4a26', l: '#e0bb84', L: '#fff0c8', r: '#b88c55' },
+    rows: ['..LLl.', '.LLlll', 'LLllll', 'llllrk', '.lllrk', '..rkk.'],   // 왼쪽 위 밝게, 오른쪽 아래만 그림자
+  },
   rock: {
     pal: P_ROCK,
     rows: ['..kkkkkk..', '.krrllrrk.', 'krrllllrrk', 'krrrrrrrrk', 'krkrrrrrrk', 'krrrrrkrrk', '.krrrrrrk.', '..kkkkkk..'],

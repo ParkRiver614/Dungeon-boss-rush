@@ -207,3 +207,13 @@ test('TC-022 golem slam shards are small pixel-art rock pieces, same size as the
     assert.equal(SPRITES.shard.rows[0].length * 2, s.r * 2, 'sprite drawn at 2x is as wide as the hitbox');
   }
 });
+test('golem shards are bright enough to see on the dark floor', () => {
+  const { rows, pal } = SPRITES.shard;
+  const count = {};
+  for (const row of rows) for (const ch of row) if (ch !== '.') count[ch] = (count[ch] || 0) + 1;
+  const main = Object.keys(count).sort((a, b) => count[b] - count[a])[0];   // 가장 많이 쓴 색
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(pal[main].slice(i, i + 2), 16) / 255);
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  assert.ok(lum >= 0.45, `main color ${pal[main]} luminance ${lum.toFixed(2)}`);
+  assert.ok(rows[0].length >= 6, 'at least 6px wide (12px on screen)');
+});

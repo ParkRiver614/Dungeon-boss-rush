@@ -37,7 +37,7 @@ export const BOSSES = {
   golem: {
     name: '땅 골렘', hp: 500, r: 18, speed: 40, gap: 2, gapRand: 1.2,
     punch: { reach: 40, range: 50, arc: 100, delay: 0.5, dmg: 1, recover: 0.4, cd: 1 },
-    slam:  { delay: 1.2, crouch: 0.4, r: 44, dmg: 2, shards: 8, shardSpeed: 150, shardDmg: 1, shardR: 4, rest: 1 },
+    slam:  { delay: 1.2, crouch: 0.4, r: 44, dmg: 2, shards: 8, shardSpeed: 150, shardDmg: 1, shardR: 6, rest: 1 },
     throw: { delay: 1, len: 700, w: 22, dmg: 2, speed: 380, recover: 0.5 }, // w = 경고 직선 폭 = 돌 지름
   },
   wind: {
