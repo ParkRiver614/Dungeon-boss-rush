@@ -1,3 +1,5 @@
+import { INPUT } from './data.js';
+
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function norm(x, y) {
@@ -35,12 +37,19 @@ export function toCanvas(canvas, clientX, clientY) {
   };
 }
 
-export function createInput(canvas) {
-  const keys = new Set(), justDown = new Set(), clicks = new Set();
+// 새로 누른 키·클릭은 "누른 시각"과 함께 저장했다가, INPUT.buffer 초 안에 꺼내 쓸 때만 인정한다.
+// 만료가 없으면 쿨타임 중에 누른 클릭이 남아 있다가 쿨타임이 끝날 때 저절로 나간다 (#9).
+export function createInput(canvas, now = () => performance.now()) {
+  const keys = new Set(), justDown = new Map(), clicks = new Map();
   const mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+  const take = (map, k) => {
+    const t = map.get(k);
+    map.delete(k);
+    return t !== undefined && now() - t <= INPUT.buffer * 1000;
+  };
 
   addEventListener('keydown', e => {
-    if (!keys.has(e.code)) justDown.add(e.code);
+    if (!keys.has(e.code)) justDown.set(e.code, now());
     keys.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   });
@@ -52,13 +61,13 @@ export function createInput(canvas) {
   canvas.addEventListener('mousemove', e => Object.assign(mouse, toCanvas(canvas, e.clientX, e.clientY)));
   canvas.addEventListener('mousedown', e => {
     Object.assign(mouse, toCanvas(canvas, e.clientX, e.clientY));
-    clicks.add(e.button);
+    clicks.set(e.button, now());
   });
 
   return {
     keys, mouse,
-    pressed: code => justDown.delete(code),    // 이번에 새로 눌렸으면 true (한 번만)
-    consumeClick: btn => clicks.delete(btn),   // 클릭이 있었으면 true (한 번만)
+    pressed: code => take(justDown, code),      // 방금 새로 눌렸으면 true (한 번만)
+    consumeClick: btn => take(clicks, btn),     // 방금 클릭했으면 true (한 번만)
     clear() { justDown.clear(); clicks.clear(); },
   };
 }
