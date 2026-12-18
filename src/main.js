@@ -48,14 +48,71 @@ function update(dt) {
     }
     return;
   }
+  shakeT -= dt;
   const swing = updatePlayer(player, input, dt);
-  if (swing && !boss.untargetable && fanHit(swing, boss)) {
-    boss.hp = Math.max(0, boss.hp - swing.dmg);
-    boss.flash = 0.08;
-    addNumber(world, boss.x, boss.y - boss.r - boss.z, swing.dmg, swing.skill ? '#ffd166' : '#ffffff');
+  if (swing) {
+    const hit = !boss.untargetable && fanHit(swing, boss);
+    if (hit) {
+      boss.hp = Math.max(0, boss.hp - swing.dmg);
+      boss.flash = 0.08;
+      addNumber(world, boss.x, boss.y - boss.r - boss.z, swing.dmg, swing.skill ? '#ffd166' : '#ffffff');
+    }
+    if (swing.skill) skillFx(swing, hit);
   }
   updateBoss(boss, world, dt);
   updateWorld(world, dt);
+}
+
+// ---- 스킬 이펙트 (그리기 전용이라 숫자는 여기 둔다) ----
+
+let shakeT = 0, shakePow = 0;            // 화면 흔들림: 남은 시간, 세기
+
+function skillFx(s, hit) {
+  const a = Math.atan2(s.dir.y, s.dir.x);
+  world.fx.push({ kind: 'ring', x: player.x, y: player.y, r: s.range, t: 0.45, dur: 0.45 }); // 금색 충격파 + 섬광
+  for (let i = 0; i < 18; i++) {                                                            // 휘두른 쪽으로 불꽃
+    const ang = a + (Math.random() - 0.5) * s.arc;
+    const speed = 120 + Math.random() * 180;
+    world.fx.push({ kind: 'spark', x: player.x, y: player.y, vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed, t: 0.55, dur: 0.55 });
+  }
+  if (hit) world.fx.push({ kind: 'impact', x: boss.x, y: boss.y - boss.z, t: 0.25, dur: 0.25 }); // 맞은 자리 빛줄기
+  shakeT = 0.18;
+  shakePow = hit ? 4 : 2;
+}
+
+function drawSkillFx() {
+  for (const f of world.fx) {
+    const k = 1 - f.t / f.dur;           // 0(시작) → 1(끝)
+    if (f.kind === 'ring') {
+      if (k < 0.3) {                     // 처음 잠깐 금빛 섬광
+        ctx.fillStyle = `rgba(255,220,120,${0.35 * (1 - k / 0.3)})`;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.8, 0, Math.PI * 2); ctx.fill();
+      }
+      const r = f.r * (0.3 + 0.9 * k);
+      ctx.lineWidth = 1 + 5 * (1 - k);
+      ctx.strokeStyle = `rgba(255,209,102,${1 - k})`;
+      ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 1 + 2 * (1 - k);
+      ctx.strokeStyle = `rgba(255,255,255,${0.8 * (1 - k)})`;
+      ctx.beginPath(); ctx.arc(f.x, f.y, r * 0.75, 0, Math.PI * 2); ctx.stroke();
+    } else if (f.kind === 'spark') {
+      const e = f.dur - f.t;             // 지난 시간
+      ctx.globalAlpha = 1 - k * k;
+      ctx.fillStyle = k < 0.4 ? '#fff3c4' : '#ffb020';
+      ctx.fillRect(f.x + f.vx * e * (1 - k * 0.5) - 2, f.y + f.vy * e * (1 - k * 0.5) - 2, 4, 4);
+      ctx.globalAlpha = 1;
+    } else if (f.kind === 'impact') {
+      ctx.strokeStyle = `rgba(255,243,196,${1 - k})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + 0.4;
+        ctx.moveTo(f.x + Math.cos(a) * (6 + 10 * k), f.y + Math.sin(a) * (6 + 10 * k));
+        ctx.lineTo(f.x + Math.cos(a) * (14 + 22 * k), f.y + Math.sin(a) * (14 + 22 * k));
+      }
+      ctx.stroke();
+    }
+  }
 }
 
 // ---- 그리기 ----
@@ -173,8 +230,11 @@ function draw() {
   ctx.fillStyle = '#2a2433';
   ctx.fillRect(ARENA.wall, ARENA.wall, ARENA.w - ARENA.wall * 2, ARENA.h - ARENA.wall * 2);
 
+  ctx.save();
+  if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakePow * 2, (Math.random() - 0.5) * shakePow * 2); // 화면 흔들림 (UI는 안 흔들림)
   drawTelegraphs();
   drawActors();
+  drawSkillFx();
   for (const s of world.shots) {
     if (s.sprite) {                          // 그림이 있는 탄(던진 돌)은 빙글빙글 돌며 날아간다
       ctx.save();
@@ -188,6 +248,7 @@ function draw() {
     }
   }
   for (const n of world.numbers) label(n.text, n.x, n.y, { size: 11, color: n.color });
+  ctx.restore();
   if (player.hp > 0) { drawHpBar(player); drawBuffs(player); }
   drawHud();
 }
