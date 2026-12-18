@@ -48,3 +48,18 @@ test('TC-013 스킬·회피를 쓰면 발밑 아이콘에 쿨타임이 보인다
   await page.evaluate(() => { window.__game.boss.hp -= 120; });   // 보스 체력 바도 줄어든 모습으로
   await page.screenshot({ path: info.outputPath('hud.png') });
 });
+test('TC-063 공격력은 왼쪽 위가 아니라 플레이어 발밑 아이콘에 보인다', async ({ page }, info) => {
+  await page.goto('/?e2e');
+  await page.waitForFunction(() => window.__game);
+  await page.waitForTimeout(200);
+  // 왼쪽 위(게임 좌표 16~90, 2~18)에 흰 글씨 픽셀이 없어야 한다
+  const white = await page.evaluate(() => {
+    const c = document.getElementById('game'), s = c.width / 640;
+    const d = c.getContext('2d').getImageData(16 * s, 2 * s, 74 * s, 16 * s).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230) n++;
+    return n;
+  });
+  expect(white).toBe(0);
+  await page.screenshot({ path: info.outputPath('atk-icon.png') });
+});
