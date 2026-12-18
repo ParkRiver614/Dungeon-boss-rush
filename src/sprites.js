@@ -51,6 +51,16 @@ export const SPRITES = {
     pal: P_ROCK,
     rows: ['..kkkkkk..', '.krrllrrk.', 'krrllllrrk', 'krrrrrrrrk', 'krkrrrrrrk', 'krrrrrkrrk', '.krrrrrrk.', '..kkkkkk..'],
   },
+
+  // 버프 아이콘 (9x9, 1배로 그림)
+  iconSkill: {
+    pal: { y: '#c98a1a', Y: '#ffd166', W: '#ffffff' },
+    rows: ['....y....', '...yYy...', 'y..yYy..y', '.yyYYYyy.', 'yYYYWYYYy', '.yyYYYyy.', 'y..yYy..y', '...yYy...', '....y....'],
+  },
+  iconDash: {
+    pal: { c: '#3fb6d8', C: '#9ff0ff' },
+    rows: ['.........', 'cc..cc...', '.cc..cc..', '..cc..cc.', '...CC..CC', '..cc..cc.', '.cc..cc..', 'cc..cc...', '.........'],
+  },
 };
 
 const cache = new Map();

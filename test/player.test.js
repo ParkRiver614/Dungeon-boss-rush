@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayer, updatePlayer, damagePlayer, tryDash } from '../src/player.js';
+import { createPlayer, updatePlayer, damagePlayer, tryDash, cooldowns } from '../src/player.js';
 import { PLAYER } from '../src/data.js';
 
 const fakeInput = (...codes) => ({
@@ -34,4 +34,21 @@ test('dash is refused while on cooldown, allowed after', () => {
   assert.equal(tryDash(p, { x: 1, y: 0 }), false);
   for (let t = 0; t < PLAYER.dashCd + 0.05; t += 0.05) updatePlayer(p, fakeInput(), 0.05);
   assert.equal(tryDash(p, { x: 1, y: 0 }), true);
+});
+
+test('cooldown icons: full right after use, empty when ready', () => {
+  const p = createPlayer();
+  const [skill0, dash0] = cooldowns(p);
+  assert.equal(skill0.frac, 0);
+  assert.equal(dash0.frac, 0);
+
+  const input = { ...fakeInput(), consumeClick: b => b === 2 };
+  updatePlayer(p, input, 0.01);                 // 스킬 사용
+  tryDash(p, { x: 1, y: 0 });                   // 회피 사용
+  const [skill, dash] = cooldowns(p);
+  assert.ok(skill.frac > 0.99 && Math.abs(skill.left - PLAYER.skillCd) < 1e-9);
+  assert.equal(dash.frac, 1);
+
+  updatePlayer(p, fakeInput(), PLAYER.skillCd / 2);
+  assert.ok(Math.abs(cooldowns(p)[0].frac - 0.5) < 1e-9);
 });

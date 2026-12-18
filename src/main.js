@@ -1,6 +1,6 @@
 import { ARENA } from './data.js';
 import { createInput, fanHit } from './engine.js';
-import { createPlayer, updatePlayer } from './player.js';
+import { createPlayer, updatePlayer, cooldowns } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
 import { drawSprite, drawPlayer, drawGolem } from './sprites.js';
@@ -81,13 +81,53 @@ function drawActors() {
   actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
 }
 
+// 머리 위 HP 바: 체력 1칸 = 막대 1칸
+function drawHpBar(p) {
+  const seg = 2, gap = 1, w = p.maxHp * (seg + gap) - gap;
+  const x = Math.round(p.x - w / 2), y = Math.round(p.y - 21);
+  ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, w + 2, 5);
+  for (let i = 0; i < p.maxHp; i++) {
+    ctx.fillStyle = i >= p.hp ? '#4a2030' : p.hp <= 3 ? '#ff5b5b' : '#5bd95b';
+    ctx.fillRect(x + i * (seg + gap), y, seg, 3);
+  }
+}
+
+// 발밑 버프 아이콘: 쿨타임이면 시계 방향으로 걷히는 그림자 + 남은 초
+function drawBuffs(p) {
+  const list = cooldowns(p), size = 11, gap = 2;
+  let x = Math.round(p.x - (list.length * (size + gap) - gap) / 2);
+  const y = Math.round(p.y + 10);
+  for (const c of list) {
+    ctx.fillStyle = '#000b'; ctx.fillRect(x, y, size, size);
+    drawSprite(ctx, c.icon, x + 1, y + 1, { scale: 1 });
+    if (c.frac > 0) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, size, size); ctx.clip();
+      ctx.fillStyle = 'rgba(0,0,0,0.7)';
+      ctx.beginPath();
+      ctx.moveTo(x + size / 2, y + size / 2);
+      ctx.arc(x + size / 2, y + size / 2, size, -Math.PI / 2, -Math.PI / 2 + c.frac * Math.PI * 2);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.font = '7px monospace'; ctx.textAlign = 'center';
+      ctx.fillStyle = '#fff';
+      ctx.fillText(c.left < 1 ? c.left.toFixed(1).slice(1) : Math.ceil(c.left), x + size / 2, y + 8);
+    }
+    ctx.strokeStyle = c.frac > 0 ? '#555' : '#ffd166';   // 쓸 수 있으면 금색 테두리
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+    if (c.count) { ctx.font = '6px monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(c.count, x + size + 1, y + size + 1); }
+    x += size + gap;
+  }
+}
+
 function drawHud() {
   ctx.fillStyle = '#000a'; ctx.fillRect(160, 4, 320, 10);
   ctx.fillStyle = '#d94040'; ctx.fillRect(160, 4, 320 * boss.hp / boss.maxHp, 10);
   ctx.font = '10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
   ctx.fillText(boss.name, ARENA.w / 2, 24);
   ctx.textAlign = 'left';
-  ctx.fillText(`HP ${player.hp}/${player.maxHp}  공격력 ${Math.round(player.atk)}  회피 ${player.dashes}`, 20, ARENA.h - 4);
+  ctx.fillText(`공격력 ${Math.round(player.atk)}`, ARENA.wall + 2, 12);
   if (player.hp <= 0 || boss.hp <= 0) {
     ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
     ctx.font = '20px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
@@ -108,6 +148,7 @@ function draw() {
   for (const s of world.shots) { ctx.fillStyle = s.color; ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2); }
   ctx.font = '10px monospace'; ctx.textAlign = 'center';
   for (const n of world.numbers) { ctx.fillStyle = n.color; ctx.fillText(n.text, n.x, n.y); }
+  if (player.hp > 0) { drawHpBar(player); drawBuffs(player); }
   drawHud();
 }
 
