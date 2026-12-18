@@ -49,8 +49,6 @@ test('TC-043 회오리: 소환되어 플레이어를 따라간다', async ({ pag
 test('TC-045 골렘을 잡으면 Enter 로 바람 정령에게 넘어간다', async ({ page }) => {
   await open(page, '');
   await page.evaluate(() => { window.__game.boss.hp = 0; });
-  await page.waitForTimeout(100);
   await page.keyboard.press('Enter');
-  await page.waitForTimeout(100);
-  expect(await page.evaluate(() => window.__game.boss.name)).toBe('바람 정령');
+  await page.waitForFunction(() => window.__game.boss.name === '바람 정령');
 });

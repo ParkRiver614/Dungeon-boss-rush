@@ -20,9 +20,8 @@ test('TC-001 게임이 에러 없이 열린다', async ({ page }) => {
 test('TC-002 D 키를 누르고 있으면 오른쪽으로 움직인다', async ({ page }) => {
   const x0 = await page.evaluate(() => window.__game.player.x);
   await page.keyboard.down('KeyD');
-  await page.waitForTimeout(300);
+  await page.waitForFunction(x => window.__game.player.x > x + 20, x0);   // 오른쪽으로 20 넘게 갈 때까지
   await page.keyboard.up('KeyD');
-  expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThan(x0 + 20);
 });
 
 test('TC-004 캔버스에서 오른쪽 클릭해도 브라우저 메뉴가 뜨지 않는다', async ({ page }) => {
