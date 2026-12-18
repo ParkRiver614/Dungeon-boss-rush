@@ -63,3 +63,21 @@ test('TC-063 공격력은 왼쪽 위가 아니라 플레이어 발밑 아이콘�
   expect(white).toBe(0);
   await page.screenshot({ path: info.outputPath('atk-icon.png') });
 });
+test('TC-066 공격력은 HP 바 왼쪽 같은 줄에 칼 아이콘 + 숫자로 보인다', async ({ page }, info) => {
+  await page.goto('/?e2e');
+  await page.waitForFunction(() => window.__game);
+  await page.evaluate(() => { const g = window.__game; g.boss.patternT = 99; g.boss.cd = 99; g.boss.x = 100; g.boss.y = 60; });
+  await page.waitForTimeout(200);
+  const p = await page.evaluate(() => ({ x: window.__game.player.x, y: window.__game.player.y, maxHp: window.__game.player.maxHp }));
+  // HP 바 바로 왼쪽(바 왼쪽 끝에서 2~22px, 바 높이 줄)에 흰 글씨 픽셀이 있어야 한다
+  const barLeft = p.x - (p.maxHp * 5 - 1) / 2;
+  const white = await page.evaluate(([x, y]) => {
+    const c = document.getElementById('game'), s = c.width / 640;
+    const d = c.getContext('2d').getImageData((x - 22) * s, (y - 31) * s, 20 * s, 12 * s).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230) n++;
+    return n;
+  }, [barLeft, p.y]);
+  expect(white).toBeGreaterThan(10);
+  await page.screenshot({ path: info.outputPath('atk-beside-hp.png'), clip: { x: p.x * 2 - 80, y: p.y * 2 - 80, width: 160, height: 140 } });
+});
