@@ -1,6 +1,6 @@
 import { ARENA, BOSS_ORDER } from './data.js';
 import { createInput, fanHit } from './engine.js';
-import { createPlayer, updatePlayer, cooldowns } from './player.js';
+import { createPlayer, updatePlayer, cooldowns, cdText } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
 import { drawSprite, drawPlayer, drawGolem, drawWind, drawTornado } from './sprites.js';
@@ -142,7 +142,7 @@ function drawBuffs(p) {
       ctx.arc(x + size / 2, y + size / 2, size, -Math.PI / 2, -Math.PI / 2 + c.frac * Math.PI * 2);
       ctx.closePath(); ctx.fill();
       ctx.restore();
-      label(c.left < 1 ? c.left.toFixed(1).slice(1) : Math.ceil(c.left), x + size / 2, y + size / 2, { size: 11 });
+      label(cdText(c.left), x + size / 2, y + size / 2, { size: 11 });
     }
     ctx.strokeStyle = c.frac > 0 ? '#555' : '#ffd166';   // 쓸 수 있으면 금색 테두리
     ctx.lineWidth = 1;
