@@ -63,6 +63,9 @@ export const SPRITES = {
   },
   windArm: { pal: P_WIND, rows: ['.oo.', 'olco', 'occo', 'occo', '.oo.', '.o..'] },
 
+  // 벽에 건 횃불 받침대
+  torch: { pal: { k: '#1c1a20', i: '#4a4452', w: '#6b4426' }, rows: ['kiik', '.ww.', '.ww.', '.kk.'] },
+
   // 버프 아이콘 (9x9, 1배로 그림)
   iconSkill: {
     pal: { y: '#c98a1a', Y: '#ffd166', W: '#ffffff' },
