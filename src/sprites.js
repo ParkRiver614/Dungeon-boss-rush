@@ -68,6 +68,17 @@ export const SPRITES = {
   },
   windArm: { pal: P_WIND, rows: ['.oo.', 'olco', 'occo', 'occo', '.oo.', '.o..'] },
 
+  // 불 악마: 왼쪽 절반만 적고 좌우로 뒤집어 붙인다
+  fire: {
+    pal: { k: '#2a0d0d', r: '#b3261e', d: '#7a1712', o: '#ff8a2a', y: '#ffe14a', h: '#e8d8b0', b: '#d9542b' },
+    rows: [
+      '...h.....', '...hh....', '....hkkkk', '...krrrrr', '..krrrrrr', '..krryyrr', '..krrrrrr', '..krrkkoo',
+      '...krrrrr', '.kkkrrrrr', 'krrrrrbbb', 'krrdrrbbb', 'krkdrrbbb', 'kk.krrbbb', '...krrrrr', '...krrdkk',
+      '...krrk..', '...kkkk..',
+    ].map(half => half + [...half].reverse().join('')),
+  },
+  fireball: { pal: { o: '#ff5a1f', y: '#ffe14a' }, rows: ['.oo.', 'oyyo', 'oyyo', '.oo.'] },
+
   // 벽에 건 횃불 받침대
   torch: { pal: { k: '#1c1a20', i: '#4a4452', w: '#6b4426' }, rows: ['kiik', '.ww.', '.ww.', '.kk.'] },
 
@@ -259,4 +270,65 @@ export function drawTornado(ctx, h, time) {
     ctx.fillRect(Math.round(x - w / 2), Math.round(base - 3 - i * 3), Math.round(w), 3);
   }
   ctx.globalAlpha = 1;
+}
+// ---------------- 불 악마 ----------------
+
+export function drawFire(ctx, b, time) {
+  const white = b.flash > 0;
+  const inhale = b.pose === 'inhale', slam = b.pose === 'slam';
+  const sx = slam ? 1.1 : inhale ? 1.06 : 1, sy = slam ? 0.85 : inhale ? 1.06 : 1;
+  const W = 36 * sx, H = 36 * sy;
+  const step = b.moving ? Math.floor(time * 4) % 2 : 0;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath();
+  ctx.ellipse(b.x, b.y + 12, 17, 5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const top = b.y + 13 - H - step;
+  drawSprite(ctx, 'fire', b.x - W / 2, top, { sx, sy, white });
+
+  // 머리 위 불꽃 (늘 일렁인다)
+  [['#ff5a1f', 8], ['#ff9a2e', 5], ['#ffd166', 2]].forEach(([c, w], i) => {
+    ctx.fillStyle = c;
+    const h = 4 + Math.round(Math.sin(time * 16 + i * 2) * 1.5);
+    ctx.fillRect(Math.round(b.x - w / 2 + Math.sin(time * 9 + i) * 1), top - h - i * 2 + 4, w, h);
+  });
+
+  const pulse = 3 + Math.sin(time * 20);
+  if (b.pose === 'charge') {                 // 손에 불꽃이 모인다 (바라보는 쪽 손)
+    const hx = b.x + (b.face.x >= 0 ? 16 : -16), hy = top + 24 * sy;
+    ctx.fillStyle = 'rgba(255,138,42,0.9)';
+    ctx.beginPath(); ctx.arc(hx, hy, pulse + 1, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,225,74,0.95)';
+    ctx.beginPath(); ctx.arc(hx, hy, pulse - 1, 0, Math.PI * 2); ctx.fill();
+  }
+  if (inhale || b.pose === 'breath') {       // 입이 빛난다
+    ctx.fillStyle = `rgba(255,225,74,${inhale ? 0.5 + 0.4 * Math.sin(time * 25) : 1})`;
+    ctx.fillRect(b.x - 4, top + 14 * sy, 8, 3);
+  }
+}
+
+// 불 장판: 어두운 빨간 바닥 + 일렁이는 불꽃 혀들. 생길 때·꺼질 때 흐리게.
+export function drawFireField(ctx, h, time) {
+  const a = Math.min(1, h.life / 0.8, (h.maxLife - h.life) / 0.2);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(120,20,10,0.55)';
+  ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r, h.r * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, h.r * 1.3);
+  glow.addColorStop(0, 'rgba(255,120,30,0.35)');
+  glow.addColorStop(1, 'rgba(255,120,30,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(h.x - h.r * 1.3, h.y - h.r * 1.3, h.r * 2.6, h.r * 2.6);
+  ctx.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < 9; i++) {              // 불꽃 혀: 자리는 고정, 높이만 박자 다르게
+    const ang = i * 2.4, rr = h.r * (0.2 + (i % 3) * 0.25);
+    const fx = h.x + Math.cos(ang) * rr, fy = h.y + Math.sin(ang) * rr * 0.75;
+    const fh = 5 + Math.round((Math.sin(time * 12 + i * 1.7) + 1) * 3);
+    ctx.fillStyle = '#ff5a1f'; ctx.fillRect(Math.round(fx - 2), Math.round(fy - fh), 4, fh);
+    ctx.fillStyle = '#ffd166'; ctx.fillRect(Math.round(fx - 1), Math.round(fy - fh + 2), 2, fh - 3);
+  }
+  ctx.restore();
 }

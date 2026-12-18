@@ -3,11 +3,11 @@ import { createInput, fanHit } from './engine.js';
 import { createPlayer, updatePlayer, cooldowns, cdText } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
-import { SPRITES, drawSprite, drawPlayer, drawGolem, drawWind, drawTornado } from './sprites.js';
+import { SPRITES, drawSprite, drawPlayer, drawGolem, drawWind, drawTornado, drawFire, drawFireField } from './sprites.js';
 
 import { drawBackground } from './background.js';
 
-const DRAW_BOSS ={ golem: drawGolem, wind: drawWind };
+const DRAW_BOSS = { golem: drawGolem, wind: drawWind, fire: drawFire };
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -164,9 +164,27 @@ function drawTelegraphs() {
     ctx.fillStyle = 'rgba(255,40,40,0.35)'; ctx.fill();
   }
   for (const f of world.fx) {
+    const k = f.dur ? 1 - f.t / f.dur : 0;  // 0(시작) → 1(끝)
     if (f.kind === 'flash') {
       shapePath(f.tg, 1);
       ctx.fillStyle = `rgba(255,230,200,${f.t / 0.15 * 0.6})`; ctx.fill();
+    } else if (f.kind === 'breath') {         // 불 뿜기: 직선을 따라 불길, 가운데는 노랗게
+      const a = Math.atan2(f.dir.y, f.dir.x);
+      ctx.save();
+      ctx.translate(f.x, f.y); ctx.rotate(a);
+      ctx.globalAlpha = 1 - k;
+      for (let i = 0; i < f.len; i += 6) {
+        const wob = Math.sin(time * 30 + i * 0.3) * 3, w = f.w * (0.6 + 0.4 * Math.min(1, i / 40));
+        ctx.fillStyle = '#ff5a1f'; ctx.fillRect(i, -w / 2 + wob, 7, w);
+        ctx.fillStyle = '#ffd166'; ctx.fillRect(i, -w / 5 + wob, 7, w * 0.4);
+      }
+      ctx.restore();
+    } else if (f.kind === 'pillar') {         // 불기둥: 원 자리에서 위로 솟았다가 꺼짐
+      const h = 60 * Math.min(1, k * 4);    // 빠르게 솟고
+      ctx.globalAlpha = 1 - k;              // 흐려지며 사라진다
+      ctx.fillStyle = '#ff5a1f'; ctx.fillRect(f.x - f.r * 0.6, f.y - h, f.r * 1.2, h);
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(f.x - f.r * 0.3, f.y - h * 0.9, f.r * 0.6, h * 0.9);
+      ctx.globalAlpha = 1;
     }
   }
 }
@@ -254,6 +272,7 @@ function draw() {
 
   ctx.save();
   if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakePow * 2, (Math.random() - 0.5) * shakePow * 2); // 화면 흔들림 (UI는 안 흔들림)
+  for (const h of world.hazards) if (h.kind === 'fire') drawFireField(ctx, h, time);  // 바닥에 깔리는 불 장판
   drawTelegraphs();
   drawActors();
   drawAttackFx();
