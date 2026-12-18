@@ -33,18 +33,19 @@ export const BOSS_ORDER = ['golem', 'wind', 'fire'];
 
 // 보스. delay = 빨간 예고가 보이는 시간, dmg = 피해, arc = 부채꼴 각도(도)
 // gap ~ gap+gapRand 초 = 큰 패턴이 끝나고 다음 큰 패턴까지 쉬는 시간 (평소 공격은 그 사이에도 함)
+// 난이도 곡선: 뒤 보스일수록 체력↑, 휴식↓ (test/difficulty.test.js 가 이 순서를 지킨다)
 export const BOSSES = {
   golem: {
-    name: '땅 골렘', hp: 500, r: 18, speed: 40, gap: 2, gapRand: 1.2,
+    name: '땅 골렘', hp: 450, r: 18, speed: 40, gap: 2.5, gapRand: 1.2,
     punch: { reach: 40, range: 50, arc: 100, delay: 0.5, dmg: 1, recover: 0.4, cd: 1 },
     slam:  { delay: 1.2, crouch: 0.4, r: 44, dmg: 2, shards: 8, shardSpeed: 150, shardDmg: 1, shardR: 6, rest: 1 },
     throw: { delay: 1, len: 700, w: 22, dmg: 2, speed: 380, recover: 0.5 }, // w = 경고 직선 폭 = 돌 지름
   },
   wind: {
-    name: '바람 정령', hp: 420, r: 14, speed: 70, gap: 2, gapRand: 1.2,
+    name: '바람 정령', hp: 600, r: 14, speed: 95, gap: 2, gapRand: 1,
     keepAway: 130,  // 플레이어가 이보다 가까우면 뒤로 물러난다
     approach: 240,  // 이보다 멀면 조금 다가온다
-    shard:   { every: 1.5, delay: 0.4, len: 300, w: 6, speed: 230, dmg: 1, r: 4 },         // 평소: 바람 파편
+    shard:   { every: 1.3, delay: 0.4, len: 300, w: 6, speed: 230, dmg: 1, r: 4 },         // 평소: 바람 파편
     // speedMin~speedMax: 파편마다 속도를 이 배수 사이로 섞는다
     gust:    { delay: 1, range: 240, arc: 70, min: 5, max: 7, speed: 210, speedMin: 0.8, speedMax: 1.2, dmg: 1, r: 5, push: 40, recover: 0.4 },
     // speed: 플레이어(180)보다 느림 / life: 유지 시간 / cd: 소환부터 다음 소환까지 최소 시간 (그 전엔 돌풍)
@@ -52,9 +53,9 @@ export const BOSSES = {
     tornado: { delay: 0.8, r: 14, spawnDist: 30, speed: 110, life: 4.5, cd: 9, dmg: 1, tickCd: 1, recover: 0.4 },
   },
   fire: {
-    name: '불 악마', hp: 550, r: 18, speed: 35, gap: 2, gapRand: 1.2,
+    name: '불 악마', hp: 800, r: 18, speed: 45, gap: 1.5, gapRand: 0.8,
     stopDist: 70,   // 이보다 가까우면 더 다가오지 않는다
-    normalEvery: 3, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
+    normalEvery: 2.5, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
     // 포물선 화염구: min~max 개(하나는 플레이어 자리, 나머지는 주변 spread 안), 떨어질 자리 빨간 원 delay 초 → 폭발
     lob:   { delay: 0.9, min: 1, max: 2, r: 22, spread: 70, dmg: 1 },
     // 직선 연발: 경고선 delay 초 → 같은 방향으로 count 발을 interval 초 간격으로
