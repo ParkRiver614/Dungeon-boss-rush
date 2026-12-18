@@ -1,0 +1,126 @@
+// 보스 행동. 패턴 하나 = 제너레이터 함수 하나(function*).
+//   yield 1.2  →  1.2초 기다린다
+//   yield      →  다음 프레임까지 기다린다 (그 프레임의 dt 를 돌려받음)
+// 그래서 패턴 코드를 위에서 아래로 "예고 → 기다림 → 공격 → 쉼" 순서대로 읽을 수 있다.
+import { BOSSES, ARENA } from './data.js';
+import { clamp, dirTo } from './engine.js';
+import { meleeFan, circleSlam, lineThrow, radialShot } from './patterns.js';
+
+export function createBoss(id) {
+  const d = BOSSES[id];
+  return {
+    id, name: d.name, r: d.r, hp: d.hp, maxHp: d.hp,
+    x: ARENA.w / 2, y: ARENA.h * 0.3, z: 0,  // z = 공중 높이 (그리기용)
+    face: { x: 0, y: 1 },
+    pose: 'idle',          // 그리기용 자세
+    act: null, wait: 0,    // 지금 실행 중인 행동(제너레이터)과 남은 대기 시간
+    pattern: null,         // 지금 쓰는 큰 패턴 이름 (평소 공격 중이면 null)
+    patternT: d.gap,       // 다음 큰 패턴까지 남은 시간
+    cd: 0,                 // 평소 공격 쿨타임
+    untargetable: false,   // 공중에 있어서 맞지 않음
+    flash: 0,              // 맞았을 때 하얗게 번쩍
+  };
+}
+
+const start = (b, gen, pattern = null) => { b.act = gen; b.wait = 0; b.pattern = pattern; };
+const step = (b, dir, dist) => { b.x += dir.x * dist; b.y += dir.y * dist; };
+
+// ---------------- 땅 골렘 ----------------
+
+function golemNormal(b, w, dt) {
+  const G = BOSSES.golem;
+  const p = w.player;
+  b.face = dirTo(b, p);
+  if (Math.hypot(p.x - b.x, p.y - b.y) > G.punch.reach) step(b, b.face, G.speed * dt); // 천천히 다가간다
+  else if (b.cd <= 0) start(b, punch(b, w));                                             // 가까우면 주먹
+}
+
+function* punch(b, w) {
+  const P = BOSSES.golem.punch;
+  b.pose = 'raise';                                                 // 팔을 든다
+  meleeFan(w, b, dirTo(b, w.player), P.range, P.arc, P.delay, P.dmg); // 앞쪽 빨간 부채꼴
+  yield P.delay;                                                    // 0.5초 뒤 판정
+  b.pose = 'punch';
+  yield P.recover;
+  b.cd = P.cd;
+}
+
+function* slam(b, w) {
+  const S = BOSSES.golem.slam;
+  const target = { x: w.player.x, y: w.player.y };          // 착지점은 지금 플레이어 위치로 고정
+  circleSlam(w, target.x, target.y, S.r, S.delay, S.dmg);   // 착지점에 빨간 원
+  b.pose = 'crouch';                                        // 앉아서 기를 모은다
+  yield S.crouch;
+
+  b.pose = 'jump';
+  b.untargetable = true;
+  const from = { x: b.x, y: b.y }, air = S.delay - S.crouch;
+  for (let t = 0; t < air;) {                               // 공중에서 착지점까지 날아간다
+    t += yield;
+    const k = Math.min(1, t / air);
+    b.x = from.x + (target.x - from.x) * k;
+    b.y = from.y + (target.y - from.y) * k;
+    b.z = Math.sin(k * Math.PI) * 50;
+  }
+  b.z = 0;
+  b.untargetable = false;
+  radialShot(w, b.x, b.y, S.shards, S.shardSpeed, S.shardDmg, { r: 4, color: '#b08850' }); // 파편 8방향
+  b.pose = 'stun';
+  yield S.rest;                                             // 착지 후 1초 멈춤 = 때릴 틈
+}
+
+function* throwRock(b, w) {
+  const T = BOSSES.golem.throw;
+  const dir = dirTo(b, w.player);                // 방향은 예고 시작 때 고정 → 옆으로 비키면 피함
+  b.face = dir;
+  b.pose = 'lift';                               // 큰 돌을 집어 든다
+  lineThrow(w, b, dir, T.len, T.w, T.delay, T.dmg);
+  yield T.delay;
+  b.pose = 'throw';
+  w.fx.push({ kind: 'rock', x: b.x, y: b.y, dir, len: T.len, t: 0.25, dur: 0.25 });
+  yield T.recover;
+}
+
+// ---------------- 공통 ----------------
+
+const AI = {
+  golem: { normal: golemNormal, patterns: { 강하: slam, 쓰로잉: throwRock } },
+};
+
+export function updateBoss(b, w, dt) {
+  if (b.hp <= 0) return;
+  const def = AI[b.id], d = BOSSES[b.id];
+  b.patternT -= dt;
+  b.cd -= dt;
+  b.flash -= dt;
+
+  if (!b.act) {
+    b.pose = 'idle';
+    if (b.patternT <= 0) {                               // 쉬는 시간이 끝났으면 큰 패턴을 무작위로
+      const names = Object.keys(def.patterns);
+      const name = names[Math.floor(Math.random() * names.length)];
+      start(b, def.patterns[name](b, w), name);
+    } else {
+      def.normal(b, w, dt);                              // 아니면 평소 행동
+    }
+  }
+
+  // 실행 중인 행동을 기다림이 끝난 만큼 진행
+  b.wait -= dt;
+  while (b.act && b.wait <= 0) {
+    const r = b.act.next(dt);
+    if (r.done) {
+      if (b.pattern) b.patternT = d.gap + Math.random() * d.gapRand; // 큰 패턴 뒤엔 최소 gap 초 쉼
+      b.act = null;
+      b.pattern = null;
+    } else if (r.value === undefined) {
+      b.wait = 0;
+      break;
+    } else {
+      b.wait += r.value;
+    }
+  }
+
+  b.x = clamp(b.x, ARENA.wall + b.r, ARENA.w - ARENA.wall - b.r);
+  b.y = clamp(b.y, ARENA.wall + b.r, ARENA.h - ARENA.wall - b.r);
+}

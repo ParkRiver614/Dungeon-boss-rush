@@ -75,12 +75,3 @@ export function updatePlayer(p, input, dt) {
   }
   return swing;
 }
-
-// 공격 부채꼴이 원(보스)에 닿았는지
-export function swingHits(s, c) {
-  const dx = c.x - s.x, dy = c.y - s.y, dist = Math.hypot(dx, dy);
-  if (dist > s.range + c.r) return false;
-  if (dist <= c.r) return true;
-  const cos = (dx * s.dir.x + dy * s.dir.y) / dist;
-  return Math.acos(clamp(cos, -1, 1)) <= s.arc / 2 + Math.asin(Math.min(1, c.r / dist));
-}
