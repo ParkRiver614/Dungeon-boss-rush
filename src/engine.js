@@ -7,6 +7,25 @@ export function norm(x, y) {
 
 export const circleHit = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) <= a.r + b.r;
 
+// 부채꼴 f {x,y,dir,range,arc(라디안)} 이 원 c 에 닿았는지
+export function fanHit(f, c) {
+  const dx = c.x - f.x, dy = c.y - f.y, dist = Math.hypot(dx, dy);
+  if (dist > f.range + c.r) return false;
+  if (dist <= c.r) return true;
+  const angle = Math.acos(clamp((dx * f.dir.x + dy * f.dir.y) / dist, -1, 1));
+  return angle <= f.arc / 2 + Math.asin(c.r / dist);
+}
+
+// 직선 l {x,y,dir,len,w} (시작점에서 dir 방향으로 길이 len, 폭 w) 이 원 c 에 닿았는지
+export function lineHit(l, c) {
+  const dx = c.x - l.x, dy = c.y - l.y;
+  const along = dx * l.dir.x + dy * l.dir.y;
+  const side = Math.abs(dx * l.dir.y - dy * l.dir.x);
+  return along >= -c.r && along <= l.len + c.r && side <= l.w / 2 + c.r;
+}
+
+export const dirTo = (from, to) => norm(to.x - from.x, to.y - from.y);
+
 // 캔버스가 CSS로 늘어나 있어도 마우스 위치를 게임 좌표로 바꾼다.
 export function toCanvas(canvas, clientX, clientY) {
   const r = canvas.getBoundingClientRect();

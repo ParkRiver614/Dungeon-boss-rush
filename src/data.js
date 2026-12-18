@@ -22,3 +22,14 @@ export const PLAYER = {
   dashes: 1,        // 연속 회피 횟수
   hitInv: 0.6,      // 맞은 뒤 잠깐 무적 (연속으로 맞는 것 방지)
 };
+
+// 보스. delay = 빨간 예고가 보이는 시간, dmg = 피해, arc = 부채꼴 각도(도)
+// gap ~ gap+gapRand 초 = 큰 패턴이 끝나고 다음 큰 패턴까지 쉬는 시간 (평소 공격은 그 사이에도 함)
+export const BOSSES = {
+  golem: {
+    name: '땅 골렘', hp: 500, r: 18, speed: 40, gap: 2, gapRand: 1.2,
+    punch: { reach: 40, range: 50, arc: 100, delay: 0.5, dmg: 1, recover: 0.4, cd: 1 },
+    slam:  { delay: 1.2, crouch: 0.4, r: 44, dmg: 2, shards: 8, shardSpeed: 150, shardDmg: 1, rest: 1 },
+    throw: { delay: 1, len: 700, w: 26, dmg: 2, recover: 0.5 },
+  },
+};
