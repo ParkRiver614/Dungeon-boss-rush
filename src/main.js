@@ -184,9 +184,9 @@ function drawHpBar(p) {
   }
 }
 
-// 발밑 버프 아이콘: 쿨타임이면 시계 방향으로 걷히는 그림자 + 남은 초
+// 발밑 버프 아이콘: 맨 앞은 공격력(숫자), 그다음 스킬·회피(쿨타임이면 시계 방향으로 걷히는 그림자 + 남은 초)
 function drawBuffs(p) {
-  const list = cooldowns(p), size = 20, gap = 3;
+  const list = [{ icon: 'iconAtk', frac: 0, stat: Math.round(p.atk) }, ...cooldowns(p)], size = 20, gap = 3;
   let x = Math.round(p.x - (list.length * (size + gap) - gap) / 2);
   const y = Math.round(p.y + 10);
   for (const c of list) {
@@ -203,9 +203,10 @@ function drawBuffs(p) {
       ctx.restore();
       label(cdText(c.left), x + size / 2, y + size / 2, { size: 11 });
     }
-    ctx.strokeStyle = c.frac > 0 ? '#555' : '#ffd166';   // 쓸 수 있으면 금색 테두리
+    ctx.strokeStyle = c.stat !== undefined ? '#8a8494' : c.frac > 0 ? '#555' : '#ffd166';   // 능력치는 회색, 쓸 수 있으면 금색
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+    if (c.stat !== undefined) label(c.stat, x + size - 1, y + size - 3, { size: 9, align: 'right' });
     if (c.count) label(c.count, x + size, y + size, { size: 8, align: 'right' });
     x += size + gap;
   }
@@ -217,7 +218,6 @@ function drawHud() {
   ctx.fillStyle = '#4a2030'; ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = '#d94040'; ctx.fillRect(bx, by, bw * boss.hp / boss.maxHp, bh);
   label(boss.name, ARENA.w / 2, by + bh / 2, { size: 10 });
-  label(`공격력 ${Math.round(player.atk)}`, ARENA.wall + 2, 10, { size: 10, align: 'left' });
   if (player.hp <= 0 || boss.hp <= 0) {
     ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
     label(player.hp <= 0 ? '쓰러졌다' : '보스 처치!', ARENA.w / 2, ARENA.h / 2 - 8, { size: 24 });
