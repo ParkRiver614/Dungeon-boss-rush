@@ -5,7 +5,9 @@ import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
 import { drawSprite, drawPlayer, drawGolem, drawWind, drawTornado } from './sprites.js';
 
-const DRAW_BOSS = { golem: drawGolem, wind: drawWind };
+import { drawBackground } from './background.js';
+
+const DRAW_BOSS ={ golem: drawGolem, wind: drawWind };
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
@@ -225,10 +227,7 @@ function drawHud() {
 }
 
 function draw() {
-  ctx.fillStyle = '#1b1722';
-  ctx.fillRect(0, 0, ARENA.w, ARENA.h);
-  ctx.fillStyle = '#2a2433';
-  ctx.fillRect(ARENA.wall, ARENA.wall, ARENA.w - ARENA.wall * 2, ARENA.h - ARENA.wall * 2);
+  drawBackground(ctx, time);
 
   ctx.save();
   if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakePow * 2, (Math.random() - 0.5) * shakePow * 2); // 화면 흔들림 (UI는 안 흔들림)
