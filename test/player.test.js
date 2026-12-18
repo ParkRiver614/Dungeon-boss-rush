@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPlayer, updatePlayer, damagePlayer, tryDash, cooldowns } from '../src/player.js';
+import { createPlayer, updatePlayer, damagePlayer, tryDash, cooldowns, cdText } from '../src/player.js';
 import { PLAYER } from '../src/data.js';
 
 const fakeInput = (...codes) => ({
@@ -51,4 +51,12 @@ test('cooldown icons: full right after use, empty when ready', () => {
 
   updatePlayer(p, fakeInput(), PLAYER.skillCd / 2);
   assert.ok(Math.abs(cooldowns(p)[0].frac - 0.5) < 1e-9);
+});
+
+test('cooldown text: whole seconds above 1, tenths below, never ".0"', () => {
+  assert.equal(cdText(3.2), '4');
+  assert.equal(cdText(1), '1');
+  assert.equal(cdText(0.96), '1');
+  assert.equal(cdText(0.42), '.5');
+  assert.equal(cdText(0.01), '.1');
 });

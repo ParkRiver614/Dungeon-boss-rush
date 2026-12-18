@@ -42,6 +42,12 @@ export function damagePlayer(p, n) {
   return true;
 }
 
+// 아이콘에 쓸 남은 시간 글자: 1초 이상은 올림한 초, 1초 미만은 0.1초 단위(".5"). ".0"은 나오지 않는다.
+export function cdText(left) {
+  const tenths = Math.ceil(left * 10);
+  return tenths >= 10 ? String(Math.ceil(left)) : '.' + tenths;
+}
+
 // 버프 아이콘용: frac = 가려질 비율(1 = 막 썼음, 0 = 쓸 수 있음), left = 남은 초
 export function cooldowns(p) {
   const dashEmpty = p.dashes < 1;
