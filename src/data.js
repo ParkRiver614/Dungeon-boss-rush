@@ -3,6 +3,9 @@
 
 export const ARENA = { w: 640, h: 360, wall: 16 };
 
+// 입력: 쿨타임이 끝나기 조금 전에 누른 것은 이 시간(초) 안에 쓸 수 있으면 살려 준다. 지나면 버린다.
+export const INPUT = { buffer: 0.15 };
+
 export const PLAYER = {
   hp: 10,
   r: 7,
