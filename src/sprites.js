@@ -1,0 +1,179 @@
+// 픽셀 그림. 글자 하나 = 픽셀 하나, '.' = 투명.
+// 남의 그림을 쓰지 않고 여기 글자 지도로 직접 그린다. 처음 쓸 때 한 번만 작은 캔버스로 만들어 둔다.
+export const PX = 2; // 그림 1칸 = 게임 화면 2픽셀
+
+const P_PLAYER = {
+  h: '#6b3f22', s: '#f2c69b', e: '#1a1a2a', b: '#3f6fd8', y: '#c9a03a', p: '#2c2c44', d: '#5a3a22',
+};
+const P_SWORD = { w: '#cfd6e6', W: '#ffffff', g: '#c9a03a', n: '#5a3a22' };
+const P_ROCK = { k: '#2b2118', r: '#7a5c3c', l: '#a88456', m: '#5d8a3c', e: '#ffcf4a' };
+
+const golemTop = [
+  '......kkkkkkkk......',
+  '.....krrrrrrrrk.....',
+  '....krlllllllrrk....',
+  '....krlmmllllrrk....',
+  '....krreerreerrk....',
+  '....krrrrrrrrrrk....',
+  '..kkkkrrrrrrrrkkkk..',
+  '.krrrrrrrrrrrrrrrrk.',
+  'krllllrrrrrrrrlllrrk',
+  'krlmmlrrrkrrrrlllrrk',
+  'krrrrrrrkrrrrrrrrrrk',
+  'krrrrrrrrkrrrrmmrrrk',
+  '.krrrrrrrrrrrrrrrrk.',
+  '..kkrrrrrrrrrrrrkk..',
+  '...krrrrkkkkrrrrk...',
+];
+const playerTop = [
+  '..hhhhh..',
+  '.hhhhhhh.',
+  '.hhssese.',
+  '.hsssss..',
+  '..bbbbb..',
+  '.bbbbbbb.',
+  'sbbbbbbbs',
+  'sbyyyyybs',
+  '.bbbbbbb.',
+];
+
+export const SPRITES = {
+  // 모험가 (오른쪽을 봄, 왼쪽은 뒤집어서 그림)
+  player:     { pal: P_PLAYER, rows: [...playerTop, '.pp...pp.', '.dd...dd.'] },
+  playerWalk: { pal: P_PLAYER, rows: [...playerTop, '..pp.pp..', '..dd.dd..'] },
+  sword: { pal: P_SWORD, rows: ['.w.', 'wWw', 'wWw', 'wWw', 'wWw', 'wWw', 'wWw', 'ggg', '.n.', '.n.'] },
+
+  // 땅 골렘: 몸통 + 따로 움직이는 팔 + 던지는 돌
+  golem:     { pal: P_ROCK, rows: [...golemTop, '...krrrk....krrrk...', '...krlrk....krlrk...', '...kkkkk....kkkkk...'] },
+  golemWalk: { pal: P_ROCK, rows: [...golemTop, '...krrrk....krrrk...', '...kkkkk....krlrk...', '............kkkkk...'] },
+  golemArm: { pal: P_ROCK, rows: ['.kkk.', 'krrrk', 'krlrk', 'krrrk', 'krrrk', 'kllrk', 'klllk', '.kkk.'] },
+  rock: {
+    pal: P_ROCK,
+    rows: ['..kkkkkk..', '.krrllrrk.', 'krrllllrrk', 'krrrrrrrrk', 'krkrrrrrrk', 'krrrrrkrrk', '.krrrrrrk.', '..kkkkkk..'],
+  },
+};
+
+const cache = new Map();
+function build(name, white) {
+  const key = white ? name + '#white' : name;
+  if (!cache.has(key)) {
+    const { rows, pal } = SPRITES[name];
+    const c = document.createElement('canvas');
+    c.width = rows[0].length;
+    c.height = rows.length;
+    const g = c.getContext('2d');
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      if (ch === '.') return;
+      g.fillStyle = white ? '#ffffff' : pal[ch];   // white = 맞았을 때 번쩍이는 하얀 실루엣
+      g.fillRect(x, y, 1, 1);
+    }));
+    cache.set(key, c);
+  }
+  return cache.get(key);
+}
+
+// (x,y) = 그림의 왼쪽 위. sx/sy 로 납작하게(웅크리기) 그릴 수 있다.
+export function drawSprite(ctx, name, x, y, { scale = PX, flip = false, white = false, sx = 1, sy = 1 } = {}) {
+  const img = build(name, white);
+  const w = img.width * scale * sx, h = img.height * scale * sy;
+  ctx.save();
+  ctx.translate(x, y);
+  if (flip) { ctx.scale(-1, 1); ctx.translate(-w, 0); }
+  ctx.drawImage(img, 0, 0, w, h);
+  ctx.restore();
+}
+
+// ---------------- 플레이어 ----------------
+
+// 칼: 평소엔 마우스 쪽 옆에 들고 있고, 공격하면 부채꼴을 따라 휘두른다.
+function drawSword(ctx, p) {
+  const s = p.swing;
+  let ang = Math.atan2(p.face.y, p.face.x) - 1.1, big = 1;
+  if (s && s.t > 0) {
+    const k = 1 - s.t / s.dur, ease = 1 - (1 - k) ** 2;
+    ang = Math.atan2(s.dir.y, s.dir.x) - s.arc / 2 + s.arc * ease;
+    if (s.skill) big = 1.5;
+  }
+  ctx.save();
+  ctx.translate(p.x + Math.cos(ang) * 4, p.y - 3 + Math.sin(ang) * 4);
+  ctx.rotate(ang + Math.PI / 2);              // 그림의 칼끝은 위쪽 → 휘두르는 방향으로 돌린다
+  drawSprite(ctx, 'sword', -1.5 * PX * big, -10 * PX * big, { scale: PX * big });
+  ctx.restore();
+}
+
+// 휘두른 자국: 칼이 지나간 만큼만 부채꼴을 채운다.
+function drawSlash(ctx, p) {
+  const s = p.swing;
+  if (!s || s.t <= 0) return;
+  const k = 1 - s.t / s.dur, ease = 1 - (1 - k) ** 2;
+  const a0 = Math.atan2(s.dir.y, s.dir.x) - s.arc / 2;
+  ctx.fillStyle = s.skill ? `rgba(255,209,102,${0.6 * (1 - k * 0.5)})` : `rgba(255,255,255,${0.4 * (1 - k * 0.5)})`;
+  ctx.beginPath();
+  ctx.moveTo(p.x, p.y);
+  ctx.arc(p.x, p.y, s.range, a0, a0 + s.arc * ease);
+  ctx.closePath();
+  ctx.fill();
+}
+
+export function drawPlayer(ctx, p, time) {
+  const flip = p.face.x < 0;
+  const frame = p.moving && Math.floor(time * 8) % 2 ? 'playerWalk' : 'player';
+  const x = p.x - 9, y = p.y + p.r - 22;
+  const swordBehind = p.face.y < -0.3;       // 위를 보면 칼이 몸 뒤에
+
+  if (p.dashT > 0) {                         // 대시 잔상
+    for (const k of [2, 1]) {
+      ctx.globalAlpha = 0.15 * k;
+      drawSprite(ctx, frame, x - p.dashDir.x * 8 * k, y - p.dashDir.y * 8 * k, { flip });
+    }
+  }
+  ctx.globalAlpha = p.invT > 0 && p.dashT <= 0 && Math.floor(p.invT * 20) % 2 ? 0.4 : 1; // 맞은 뒤 깜빡임
+  drawSlash(ctx, p);
+  if (swordBehind) drawSword(ctx, p);
+  drawSprite(ctx, frame, x, y, { flip });
+  if (!swordBehind) drawSword(ctx, p);
+  ctx.globalAlpha = 1;
+}
+
+// ---------------- 땅 골렘 ----------------
+
+export function drawGolem(ctx, b, time) {
+  const white = b.flash > 0;
+  const crouch = b.pose === 'crouch';
+  const sx = crouch ? 1.1 : 1, sy = crouch ? 0.8 : 1;
+  const W = 40 * sx, H = 36 * sy;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';        // 그림자 (점프하면 작아짐)
+  ctx.beginPath();
+  ctx.ellipse(b.x, b.y + 11, 18 * (1 - b.z / 120), 6 * (1 - b.z / 120), 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const bob = b.pose === 'idle' && !b.moving ? Math.floor(time * 2) % 2 : 0;
+  const step = b.moving ? Math.floor(time * 4) % 2 : 0;
+  const top = b.y + 12 - H - b.z + bob;
+  drawSprite(ctx, step ? 'golemWalk' : 'golem', b.x - W / 2, top, { sx, sy, white });
+
+  // 팔: 어깨 위치에서 자세에 따라 옮긴다. 주먹은 바라보는 쪽 팔로.
+  const f = b.face, punchRight = f.x >= 0;
+  const swing = b.moving ? (step ? 2 : -2) : 0;
+  let L = { x: 0, y: swing }, R = { x: 0, y: -swing };
+  const punchArm = { x: f.x * 9, y: f.y * 9 - 2 };
+  if (b.pose === 'raise') punchRight ? (R = { x: -f.x * 2, y: -14 }) : (L = { x: -f.x * 2, y: -14 });
+  if (b.pose === 'punch') punchRight ? (R = punchArm) : (L = punchArm);
+  if (b.pose === 'lift' || b.pose === 'jump') L = R = { x: 0, y: -16 };
+  if (b.pose === 'throw') L = R = { x: f.x * 5, y: 4 + f.y * 6 };
+  if (crouch) L = R = { x: 0, y: 4 };
+  const shoulderY = top + 12 * sy;
+  drawSprite(ctx, 'golemArm', b.x - 25 + L.x, shoulderY + L.y, { white });
+  drawSprite(ctx, 'golemArm', b.x + 15 + R.x, shoulderY + R.y, { white });
+
+  if (b.pose === 'lift') drawSprite(ctx, 'rock', b.x - 10, top - 18, { white });
+
+  if (b.pose === 'stun') {                   // 머리 위 별 3개가 빙빙
+    ctx.fillStyle = '#ffd166';
+    for (let i = 0; i < 3; i++) {
+      const a = time * 6 + i * 2.09;
+      ctx.fillRect(b.x + Math.cos(a) * 12 - 1, top - 6 + Math.sin(a) * 4 - 1, 3, 3);
+    }
+  }
+}

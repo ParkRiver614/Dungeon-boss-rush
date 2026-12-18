@@ -31,8 +31,9 @@ function golemNormal(b, w, dt) {
   const G = BOSSES.golem;
   const p = w.player;
   b.face = dirTo(b, p);
-  if (Math.hypot(p.x - b.x, p.y - b.y) > G.punch.reach) step(b, b.face, G.speed * dt); // 천천히 다가간다
-  else if (b.cd <= 0) start(b, punch(b, w));                                             // 가까우면 주먹
+  b.moving = Math.hypot(p.x - b.x, p.y - b.y) > G.punch.reach;
+  if (b.moving) step(b, b.face, G.speed * dt);       // 천천히 다가간다
+  else if (b.cd <= 0) start(b, punch(b, w));         // 가까우면 주먹
 }
 
 function* punch(b, w) {
@@ -93,6 +94,7 @@ export function updateBoss(b, w, dt) {
   b.patternT -= dt;
   b.cd -= dt;
   b.flash -= dt;
+  b.moving = false;
 
   if (!b.act) {
     b.pose = 'idle';
