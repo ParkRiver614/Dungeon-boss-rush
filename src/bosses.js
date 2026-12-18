@@ -4,7 +4,7 @@
 // 그래서 패턴 코드를 위에서 아래로 "예고 → 기다림 → 공격 → 쉼" 순서대로 읽을 수 있다.
 import { BOSSES, ARENA } from './data.js';
 import { clamp, dirTo } from './engine.js';
-import { meleeFan, circleSlam, lineThrow, radialShot } from './patterns.js';
+import { meleeFan, circleSlam, lineThrow, radialShot, fanShot } from './patterns.js';
 
 export function createBoss(id) {
   const d = BOSSES[id];
@@ -75,10 +75,10 @@ function* throwRock(b, w) {
   const dir = dirTo(b, w.player);                // 방향은 예고 시작 때 고정 → 옆으로 비키면 피함
   b.face = dir;
   b.pose = 'lift';                               // 큰 돌을 집어 든다
-  lineThrow(w, b, dir, T.len, T.w, T.delay, T.dmg);
+  lineThrow(w, b, dir, T.len, T.w, T.delay, 0);  // 빨간 직선은 경고만 (피해 0)
   yield T.delay;
   b.pose = 'throw';
-  w.fx.push({ kind: 'rock', x: b.x, y: b.y, dir, len: T.len, t: 0.25, dur: 0.25 });
+  fanShot(w, b, dir, 1, 0, T.speed, T.dmg, { r: T.w / 2, sprite: 'rock' }); // 돌 1개를 그 직선으로 던진다 → 닿아야 피해
   yield T.recover;
 }
 

@@ -77,7 +77,7 @@ export function updateWorld(world, dt) {
   for (const t of world.telegraphs) {
     t.t += dt;
     if (t.t >= t.dur) {
-      if (HIT[t.shape](t, p)) hurt(world, t.dmg);
+      if (t.dmg > 0 && HIT[t.shape](t, p)) hurt(world, t.dmg);   // dmg 0 = 경고만 하는 예고
       world.fx.push({ kind: 'flash', tg: t, t: 0.15 });
     }
   }
