@@ -9,6 +9,9 @@ const DRAW_BOSS = { golem: drawGolem, wind: drawWind };
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+// 캔버스는 고해상도(index.html), 그리는 코드는 게임 좌표(640x360) 그대로 쓴다.
+// 글씨는 선명해지고, 픽셀 그림은 아래 설정 덕분에 각진 픽셀 그대로 커진다.
+ctx.setTransform(canvas.width / ARENA.w, 0, 0, canvas.height / ARENA.h, 0, 0);
 ctx.imageSmoothingEnabled = false;   // 픽셀 그림이 흐려지지 않게
 const input = createInput(canvas);
 let time = 0;                        // 애니메이션용 시계
@@ -98,25 +101,38 @@ function drawActors() {
   actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
 }
 
+// 글씨: 굵게 + 검은 테두리라 어떤 바탕 위에서도 읽힌다. y 는 글씨의 가운데.
+function label(str, x, y, { size = 10, color = '#fff', align = 'center' } = {}) {
+  ctx.font = `bold ${size}px sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = size / 4;
+  ctx.strokeStyle = '#000';
+  ctx.strokeText(str, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+}
+
 // 머리 위 HP 바: 체력 1칸 = 막대 1칸
 function drawHpBar(p) {
-  const seg = 2, gap = 1, w = p.maxHp * (seg + gap) - gap;
-  const x = Math.round(p.x - w / 2), y = Math.round(p.y - 21);
-  ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, w + 2, 5);
+  const seg = 4, gap = 1, h = 5, w = p.maxHp * (seg + gap) - gap;
+  const x = Math.round(p.x - w / 2), y = Math.round(p.y - 27);
+  ctx.fillStyle = '#000'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
   for (let i = 0; i < p.maxHp; i++) {
     ctx.fillStyle = i >= p.hp ? '#4a2030' : p.hp <= 3 ? '#ff5b5b' : '#5bd95b';
-    ctx.fillRect(x + i * (seg + gap), y, seg, 3);
+    ctx.fillRect(x + i * (seg + gap), y, seg, h);
   }
 }
 
 // 발밑 버프 아이콘: 쿨타임이면 시계 방향으로 걷히는 그림자 + 남은 초
 function drawBuffs(p) {
-  const list = cooldowns(p), size = 11, gap = 2;
+  const list = cooldowns(p), size = 20, gap = 3;
   let x = Math.round(p.x - (list.length * (size + gap) - gap) / 2);
   const y = Math.round(p.y + 10);
   for (const c of list) {
     ctx.fillStyle = '#000b'; ctx.fillRect(x, y, size, size);
-    drawSprite(ctx, c.icon, x + 1, y + 1, { scale: 1 });
+    drawSprite(ctx, c.icon, x + 1, y + 1, { scale: 2 });
     if (c.frac > 0) {
       ctx.save();
       ctx.beginPath(); ctx.rect(x, y, size, size); ctx.clip();
@@ -126,32 +142,28 @@ function drawBuffs(p) {
       ctx.arc(x + size / 2, y + size / 2, size, -Math.PI / 2, -Math.PI / 2 + c.frac * Math.PI * 2);
       ctx.closePath(); ctx.fill();
       ctx.restore();
-      ctx.font = '7px monospace'; ctx.textAlign = 'center';
-      ctx.fillStyle = '#fff';
-      ctx.fillText(c.left < 1 ? c.left.toFixed(1).slice(1) : Math.ceil(c.left), x + size / 2, y + 8);
+      label(c.left < 1 ? c.left.toFixed(1).slice(1) : Math.ceil(c.left), x + size / 2, y + size / 2, { size: 11 });
     }
     ctx.strokeStyle = c.frac > 0 ? '#555' : '#ffd166';   // 쓸 수 있으면 금색 테두리
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
-    if (c.count) { ctx.font = '6px monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#fff'; ctx.fillText(c.count, x + size + 1, y + size + 1); }
+    if (c.count) label(c.count, x + size, y + size, { size: 8, align: 'right' });
     x += size + gap;
   }
 }
 
 function drawHud() {
-  ctx.fillStyle = '#000a'; ctx.fillRect(160, 4, 320, 10);
-  ctx.fillStyle = '#d94040'; ctx.fillRect(160, 4, 320 * boss.hp / boss.maxHp, 10);
-  ctx.font = '10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-  ctx.fillText(boss.name, ARENA.w / 2, 24);
-  ctx.textAlign = 'left';
-  ctx.fillText(`공격력 ${Math.round(player.atk)}`, ARENA.wall + 2, 12);
+  const bx = 160, bw = 320, by = 4, bh = 12;            // 보스 체력 바 (이름은 바 안에)
+  ctx.fillStyle = '#000'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+  ctx.fillStyle = '#4a2030'; ctx.fillRect(bx, by, bw, bh);
+  ctx.fillStyle = '#d94040'; ctx.fillRect(bx, by, bw * boss.hp / boss.maxHp, bh);
+  label(boss.name, ARENA.w / 2, by + bh / 2, { size: 10 });
+  label(`공격력 ${Math.round(player.atk)}`, ARENA.wall + 2, 10, { size: 10, align: 'left' });
   if (player.hp <= 0 || boss.hp <= 0) {
     ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
-    ctx.font = '20px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-    ctx.fillText(player.hp <= 0 ? '쓰러졌다' : '보스 처치!', ARENA.w / 2, ARENA.h / 2);
-    ctx.font = '10px monospace';
+    label(player.hp <= 0 ? '쓰러졌다' : '보스 처치!', ARENA.w / 2, ARENA.h / 2 - 8, { size: 24 });
     const next = player.hp > 0 && stage + 1 < BOSS_ORDER.length;
-    ctx.fillText(next ? 'Enter: 다음 보스' : 'Enter: 처음부터', ARENA.w / 2, ARENA.h / 2 + 20);
+    label(next ? 'Enter: 다음 보스' : 'Enter: 처음부터', ARENA.w / 2, ARENA.h / 2 + 18, { size: 12 });
   }
 }
 
@@ -175,8 +187,7 @@ function draw() {
       ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
     }
   }
-  ctx.font = '10px monospace'; ctx.textAlign = 'center';
-  for (const n of world.numbers) { ctx.fillStyle = n.color; ctx.fillText(n.text, n.x, n.y); }
+  for (const n of world.numbers) label(n.text, n.x, n.y, { size: 11, color: n.color });
   if (player.hp > 0) { drawHpBar(player); drawBuffs(player); }
   drawHud();
 }

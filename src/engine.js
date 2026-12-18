@@ -1,4 +1,4 @@
-import { INPUT } from './data.js';
+import { INPUT, ARENA } from './data.js';
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -28,12 +28,12 @@ export function lineHit(l, c) {
 
 export const dirTo = (from, to) => norm(to.x - from.x, to.y - from.y);
 
-// 캔버스가 CSS로 늘어나 있어도 마우스 위치를 게임 좌표로 바꾼다.
+// 화면에 보이는 크기나 캔버스 해상도와 상관없이 마우스 위치를 게임 좌표(ARENA)로 바꾼다.
 export function toCanvas(canvas, clientX, clientY) {
   const r = canvas.getBoundingClientRect();
   return {
-    x: (clientX - r.left) * canvas.width / r.width,
-    y: (clientY - r.top) * canvas.height / r.height,
+    x: (clientX - r.left) * ARENA.w / r.width,
+    y: (clientY - r.top) * ARENA.h / r.height,
   };
 }
 
@@ -41,7 +41,7 @@ export function toCanvas(canvas, clientX, clientY) {
 // 만료가 없으면 쿨타임 중에 누른 클릭이 남아 있다가 쿨타임이 끝날 때 저절로 나간다 (#9).
 export function createInput(canvas, now = () => performance.now()) {
   const keys = new Set(), justDown = new Map(), clicks = new Map();
-  const mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+  const mouse = { x: ARENA.w / 2, y: ARENA.h / 2 };
   const take = (map, k) => {
     const t = map.get(k);
     map.delete(k);
