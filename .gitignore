@@ -1,0 +1,4 @@
+node_modules/
+.vercel/
+.claude/settings.local.json
+2026-12-18-dungeon-boss-rush.md
