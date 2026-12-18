@@ -173,3 +173,18 @@ test('tornado is not summoned again within its cooldown', () => {
   for (let i = 1; i < spawns.length; i++) assert.ok(spawns[i] - spawns[i - 1] >= T.cd - 1e-6, `gap ${spawns[i] - spawns[i - 1]}`);
   assert.ok(T.life < T.cd, 'a quiet time with no tornado between two tornados');
 });
+test('tornado warning circle is exactly where and as big as the tornado', () => {
+  const T = BOSSES.wind.tornado;
+  const p = createPlayer();
+  const b = createBoss('wind');
+  const w = createWorld(p, b);
+  b.patternT = 0; b.cd = 99;
+  const rnd = Math.random;
+  Math.random = () => 0.9;
+  try { updateBoss(b, w, 0.01); } finally { Math.random = rnd; }
+  const warn = w.telegraphs.find(t => t.shape === 'circle');
+  for (let t = 0; t < T.delay + 0.5 && !w.hazards.length; t += 0.01) { updateBoss(b, w, 0.01); updateWorld(w, 0.01); }
+  const h = w.hazards[0];                           // 생긴 바로 그 프레임 (한 프레임 이동분만 차이)
+  assert.equal(warn.r, h.r);
+  assert.ok(Math.hypot(warn.x - h.x, warn.y - h.y) <= T.speed * 0.01 + 1e-9);
+});

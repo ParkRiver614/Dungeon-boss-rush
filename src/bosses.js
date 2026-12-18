@@ -67,7 +67,7 @@ function* slam(b, w) {
   }
   b.z = 0;
   b.untargetable = false;
-  radialShot(w, b.x, b.y, S.shards, S.shardSpeed, S.shardDmg, { r: 4, color: '#b08850' }); // 파편 8방향
+  radialShot(w, b.x, b.y, S.shards, S.shardSpeed, S.shardDmg, { r: S.shardR, color: '#b08850' }); // 파편 8방향
   b.pose = 'stun';
   yield S.rest;                                             // 착지 후 1초 멈춤 = 때릴 틈
 }
@@ -105,7 +105,7 @@ function* windShard(b, w) {
   b.pose = 'charge';                               // 손에 바람이 모인다
   lineThrow(w, b, dir, N.len, N.w, N.delay, 0);    // 얇은 빨간 경고선
   yield N.delay;                                   // 0.4초
-  fanShot(w, b, dir, 1, 0, N.speed, N.dmg, { r: 4, color: '#c9fff0' });
+  fanShot(w, b, dir, 1, 0, N.speed, N.dmg, { r: N.r, color: '#c9fff0' });
 }
 
 function* gust(b, w) {
@@ -116,9 +116,9 @@ function* gust(b, w) {
   meleeFan(w, b, dir, G.range, G.arc, G.delay, 0); // 넓은 빨간 부채꼴 (경고)
   yield G.delay;                                   // 1초
   const n = G.min + Math.floor(Math.random() * (G.max - G.min + 1)); // 파편 5~7개
-  fanShot(w, b, dir, n, G.arc, G.speed, G.dmg, { r: 5, color: '#9fe8c8', push: G.push });
+  fanShot(w, b, dir, n, G.arc, G.speed, G.dmg, { r: G.r, color: '#9fe8c8', push: G.push });
   for (const s of w.shots.slice(-n)) {             // 파편마다 속도를 조금씩 다르게 (다양한 파편)
-    const k = 0.8 + Math.random() * 0.4;
+    const k = G.speedMin + Math.random() * (G.speedMax - G.speedMin);
     s.vx *= k;
     s.vy *= k;
   }
@@ -131,8 +131,8 @@ function* tornado(b, w) {
   if (b.t < b.nextTornado) { yield* gust(b, w); return; }  // 회오리 쿨타임 중이면 돌풍을 대신 쓴다
   b.nextTornado = b.t + T.cd;
   b.pose = 'push';                                 // 두 팔을 앞으로 뻗는다
-  const at = { x: b.x + b.face.x * 30, y: b.y + b.face.y * 30 };
-  circleSlam(w, at.x, at.y, T.r + 6, T.delay, 0);  // 생길 자리에 빨간 원 (경고)
+  const at = { x: b.x + b.face.x * T.spawnDist, y: b.y + b.face.y * T.spawnDist };
+  circleSlam(w, at.x, at.y, T.r, T.delay, 0);      // 생길 자리에 회오리 크기 그대로 빨간 원 (경고)
   yield T.delay;
   homingHazard(w, at.x, at.y, T.speed, T.life, T.dmg, T.tickCd, { r: T.r });  // 6초 동안 따라다닌다
   b.pose = 'idle';
