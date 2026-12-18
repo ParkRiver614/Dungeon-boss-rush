@@ -4,7 +4,7 @@
 // 그래서 패턴 코드를 위에서 아래로 "예고 → 기다림 → 공격 → 쉼" 순서대로 읽을 수 있다.
 import { BOSSES, ARENA } from './data.js';
 import { clamp, dirTo } from './engine.js';
-import { meleeFan, circleSlam, lineThrow, radialShot, fanShot, homingHazard } from './patterns.js';
+import { meleeFan, circleSlam, lineThrow, radialShot, fanShot, homingHazard, fireField } from './patterns.js';
 
 export function createBoss(id) {
   const d = BOSSES[id];
@@ -139,11 +139,98 @@ function* tornado(b, w) {
   yield T.recover;
 }
 
+// ---------------- 불 악마 ----------------
+
+// 플레이어 자리 하나 + 그 주변 자리들, 반지름 r 원끼리 겹치지 않게 n 개 (경기장 안). 불바다·화염구가 같이 쓴다.
+function spotsAround(p, n, r, spread) {
+  const spots = [{ x: p.x, y: p.y }];
+  for (let tries = 0; spots.length < n && tries < 100; tries++) {
+    const a = Math.random() * Math.PI * 2, d = r * 2 + Math.random() * spread;
+    const s = {
+      x: clamp(p.x + Math.cos(a) * d, ARENA.wall + r, ARENA.w - ARENA.wall - r),
+      y: clamp(p.y + Math.sin(a) * d, ARENA.wall + r, ARENA.h - ARENA.wall - r),
+    };
+    if (spots.every(o => Math.hypot(o.x - s.x, o.y - s.y) >= r * 2)) spots.push(s);  // 겹치면 다시 뽑는다
+  }
+  return spots;
+}
+
+function fireNormal(b, w, dt) {
+  const F = BOSSES.fire;
+  const p = w.player;
+  b.face = dirTo(b, p);
+  b.moving = Math.hypot(p.x - b.x, p.y - b.y) > F.stopDist;
+  if (b.moving) step(b, b.face, F.speed * dt);       // 천천히 다가온다
+  if (b.cd <= 0) {                                    // 3초마다 화염구 ↔ 연발 번갈아
+    b.normalName = b.nextNormal || 'lob';
+    b.nextNormal = b.normalName === 'lob' ? 'burst' : 'lob';
+    start(b, b.normalName === 'lob' ? lobFire(b, w) : burstFire(b, w));
+  }
+}
+
+function* lobFire(b, w) {
+  const L = BOSSES.fire.lob;
+  b.cd = BOSSES.fire.normalEvery;                     // 다음 평소 공격까지
+  b.face = dirTo(b, w.player);
+  b.pose = 'charge';                                  // 손에 불꽃이 모인다
+  const n = L.min + Math.floor(Math.random() * (L.max - L.min + 1));  // 1~2개
+  const spots = spotsAround(w.player, n, L.r, L.spread);
+  for (const s of spots) {
+    circleSlam(w, s.x, s.y, L.r, L.delay, L.dmg);     // 떨어질 자리에 빨간 원
+    w.fx.push({ kind: 'lob', x: b.x, y: b.y - 10, tx: s.x, ty: s.y, t: L.delay, dur: L.delay }); // 포물선으로 날아가는 그림
+  }
+  yield L.delay;                                      // 떨어지는 순간 원 안이면 1
+  for (const s of spots) w.fx.push({ kind: 'boom', x: s.x, y: s.y, r: L.r, t: 0.3, dur: 0.3 });
+}
+
+function* burstFire(b, w) {
+  const U = BOSSES.fire.burst;
+  b.cd = BOSSES.fire.normalEvery;
+  const dir = dirTo(b, w.player);                     // 방향 고정
+  b.face = dir;
+  b.pose = 'charge';
+  lineThrow(w, b, dir, U.len, U.w, U.delay, 0);       // 빨간 경고선
+  yield U.delay;
+  for (let i = 0; i < U.count; i++) {                 // 같은 방향으로 3발을 차례로
+    fanShot(w, b, dir, 1, 0, U.speed, U.dmg, { r: U.r, sprite: 'fireball' });
+    if (i < U.count - 1) yield U.interval;
+  }
+}
+
+function* breath(b, w) {
+  const B = BOSSES.fire.breath;
+  const dir = dirTo(b, w.player);                     // 방향 고정 → 옆으로 비키면 피함
+  b.face = dir;
+  b.pose = 'inhale';                                  // 숨을 들이쉰다
+  lineThrow(w, b, dir, B.len, B.w, B.delay, B.dmg);   // 빨간 직선, 1초 뒤 그 안에 있으면 2
+  yield B.delay;
+  b.pose = 'breath';                                  // 입으로 불을 뿜는다
+  w.fx.push({ kind: 'breath', x: b.x, y: b.y, dir, len: B.len, w: B.w, t: 0.35, dur: 0.35 });
+  yield B.recover;
+}
+
+function* seaOfFire(b, w) {
+  const S = BOSSES.fire.sea;
+  const p = w.player;
+  b.pose = 'slam';                                    // 바닥을 내리친다
+  const n = S.min + Math.floor(Math.random() * (S.max - S.min + 1));  // 원 3~4개
+  const spots = spotsAround(p, n, S.r, S.spread);    // 하나는 플레이어 자리, 나머지는 주변 (안 겹침)
+  for (const s of spots) circleSlam(w, s.x, s.y, S.r, S.delay, S.dmg);  // 빨간 원
+  yield S.delay;                                      // 1.2초
+  for (const s of spots) {                            // 불기둥이 솟고, 그 자리에 불 장판 8초
+    w.fx.push({ kind: 'pillar', x: s.x, y: s.y, r: S.r, t: 0.4, dur: 0.4 });
+    fireField(w, s.x, s.y, S.r, S.fieldLife, S.fieldDmg, S.fieldTick);
+  }
+  b.pose = 'idle';
+  yield S.recover;
+}
+
 // ---------------- 공통 ----------------
 
 const AI = {
   golem: { normal: golemNormal, patterns: { 강하: slam, 쓰로잉: throwRock } },
   wind: { normal: windNormal, patterns: { 돌풍: gust, 회오리: tornado } },
+  fire: { normal: fireNormal, patterns: { 불뿜기: breath, 불바다: seaOfFire } },
 };
 
 export function updateBoss(b, w, dt) {

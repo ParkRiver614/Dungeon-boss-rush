@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorld, updateWorld, fanShot, radialShot, circleSlam, homingHazard } from '../src/patterns.js';
+import { createWorld, updateWorld, fanShot, radialShot, circleSlam, homingHazard, fireField } from '../src/patterns.js';
 import { createBoss, updateBoss } from '../src/bosses.js';
 import { createPlayer, updatePlayer } from '../src/player.js';
 import { BOSSES, PLAYER, ARENA } from '../src/data.js';
@@ -93,7 +93,7 @@ test('telegraph deals damage only after its delay', () => {
   assert.equal(w.telegraphs.length, 0);
 });
 
-for (const id of ['golem', 'wind']) test(`${id} rests at least 2s between patterns (100 patterns)`, () => {
+for (const id of ['golem', 'wind', 'fire']) test(`${id} rests at least 2s between patterns (100 patterns)`, () => {
   const p = createPlayer();
   const b = createBoss(id);
   const w = createWorld(p, b);
@@ -216,4 +216,135 @@ test('golem shards are bright enough to see on the dark floor', () => {
   const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   assert.ok(lum >= 0.45, `main color ${pal[main]} luminance ${lum.toFixed(2)}`);
   assert.ok(rows[0].length >= 6, 'at least 6px wide (12px on screen)');
+});
+// ---------------- 불 악마 ----------------
+const forceFire = (b, w, rnd) => {
+  b.patternT = 0;                                   // 쉬는 시간 끝
+  const r = Math.random;
+  let used = false;                                 // 첫 호출(패턴 고르기)만 고정, 원 자리 등은 진짜 무작위
+  Math.random = () => (used ? r() : (used = true, rnd));  // 패턴 목록 [불뿜기, 불바다]
+  try { updateBoss(b, w, 0.01); } finally { Math.random = r; }
+};
+const runFor = (b, w, p, s, keepInv = true) => {
+  for (let t = 0; t < s; t += 0.01) { updateBoss(b, w, 0.01); updateWorld(w, 0.01); if (keepInv) p.invT = 9; }
+};
+
+test('fire field hurts every 0.5s while standing in it and is gone after 8s', () => {
+  const F = BOSSES.fire.sea;
+  const p = createPlayer();
+  const w = createWorld(p, null);
+  fireField(w, p.x, p.y, F.r, F.fieldLife, F.fieldDmg, F.fieldTick);
+  for (let t = 0; t < 1.0 - 1e-9; t += 0.05) { p.invT = 0; updateWorld(w, 0.05); }
+  assert.equal(p.hp, p.maxHp - 2, 'two ticks in the first second');
+  for (let t = 0; t < F.fieldLife; t += 0.05) updateWorld(w, 0.05);
+  assert.equal(w.hazards.length, 0);
+});
+
+test('fire demon normal attack alternates: lob, burst, lob (every 3s)', () => {
+  const B = BOSSES.fire;
+  const p = createPlayer();
+  const b = createBoss('fire');
+  const w = createWorld(p, b);
+  b.patternT = 999;
+  const seen = [];
+  for (let t = 0; t < B.normalEvery * 3 - 0.1; t += 0.01) {
+    const before = b.act;
+    updateBoss(b, w, 0.01); updateWorld(w, 0.01); p.invT = 9;
+    if (b.act && b.act !== before) seen.push(b.normalName);
+  }
+  assert.deepEqual(seen, ['lob', 'burst', 'lob']);
+});
+
+test('lob: 1~2 red circles (one on the player), then explode for 1', () => {
+  const L = BOSSES.fire.lob;
+  for (let i = 0; i < 20; i++) {
+    const p = createPlayer();
+    const b = createBoss('fire');
+    const w = createWorld(p, b);
+    b.patternT = 999;
+    updateBoss(b, w, 0.01);
+    const c = w.telegraphs.filter(t => t.shape === 'circle');
+    assert.ok(c.length >= L.min && c.length <= L.max, `${c.length} circles`);
+    assert.ok(c.every(t => t.dmg === L.dmg && t.r === L.r));
+    assert.ok(c.some(t => t.x === p.x && t.y === p.y), 'one lands on the player');
+    if (c.length === 2) assert.ok(Math.hypot(c[0].x - c[1].x, c[0].y - c[1].y) >= L.r * 2 - 1e-9, 'no overlap');
+    assert.equal(w.shots.length, 0, 'no fan of fireballs any more');
+    runFor(b, w, p, L.delay + 0.05, false);
+    assert.equal(p.hp, p.maxHp - L.dmg);
+    assert.ok(w.fx.some(f => f.kind === 'boom'));
+  }
+});
+
+test('burst: red line, then 3 fireballs one after another along the same line', () => {
+  const U = BOSSES.fire.burst;
+  const p = createPlayer();
+  const b = createBoss('fire');
+  const w = createWorld(p, b);
+  b.patternT = 999;
+  b.nextNormal = 'burst';
+  p.x = b.x; p.y = b.y + 200;
+  updateBoss(b, w, 0.01);
+  assert.ok(w.telegraphs.some(t => t.shape === 'line' && t.dmg === 0));
+  runFor(b, w, p, U.delay + 0.02);
+  assert.equal(w.shots.length, 1);
+  runFor(b, w, p, U.interval);
+  assert.equal(w.shots.length, 2);
+  runFor(b, w, p, U.interval);
+  assert.equal(w.shots.length, U.count);
+  assert.ok(w.shots.every(s => s.sprite === 'fireball' && Math.abs(s.vx) < 1e-9 && s.vy > 0), 'same locked direction');
+});
+
+test('fire breath: 1s red line, then 2 damage on the line, none if you step aside', () => {
+  const B = BOSSES.fire.breath;
+  const p = createPlayer();
+  const b = createBoss('fire');
+  const w = createWorld(p, b);
+  b.cd = 99;
+  p.x = b.x; p.y = b.y + 150;
+  forceFire(b, w, 0.1);
+  assert.equal(b.pattern, '불뿜기');
+  assert.ok(w.telegraphs.some(t => t.shape === 'line' && t.dmg === B.dmg));
+  runFor(b, w, p, B.delay + 0.1, false);
+  assert.equal(p.hp, p.maxHp - B.dmg);
+
+  const q = createPlayer();
+  const b2 = createBoss('fire');
+  const w2 = createWorld(q, b2);
+  b2.cd = 99;
+  q.x = b2.x; q.y = b2.y + 150;
+  forceFire(b2, w2, 0.1);
+  q.x += 60;                                        // 옆으로 비킨다
+  runFor(b2, w2, q, B.delay + 0.1, false);
+  assert.equal(q.hp, q.maxHp);
+});
+
+test('sea of fire: 3~4 red circles, then a fire field on each spot', () => {
+  const S = BOSSES.fire.sea;
+  const p = createPlayer();
+  const b = createBoss('fire');
+  const w = createWorld(p, b);
+  b.cd = 99;
+  forceFire(b, w, 0.9);
+  assert.equal(b.pattern, '불바다');
+  const circles = w.telegraphs.filter(t => t.shape === 'circle').map(t => ({ x: t.x, y: t.y }));
+  assert.ok(circles.length >= S.min && circles.length <= S.max, `${circles.length} circles`);
+  assert.ok(circles.some(c => c.x === p.x && c.y === p.y), 'one circle on the player');
+  runFor(b, w, p, S.delay + 0.05);
+  const fields = w.hazards.filter(h => h.kind === 'fire');
+  assert.equal(fields.length, circles.length);
+  for (const c of circles) assert.ok(fields.some(f => f.x === c.x && f.y === c.y));
+});
+test('sea of fire circles do not overlap each other (50 tries)', () => {
+  const S = BOSSES.fire.sea;
+  for (let i = 0; i < 50; i++) {
+    const p = createPlayer();
+    const b = createBoss('fire');
+    const w = createWorld(p, b);
+    b.cd = 99;
+    forceFire(b, w, 0.9);
+    const c = w.telegraphs.filter(t => t.shape === 'circle');
+    for (let a = 0; a < c.length; a++) for (let z = a + 1; z < c.length; z++) {
+      assert.ok(Math.hypot(c[a].x - c[z].x, c[a].y - c[z].y) >= S.r * 2 - 1e-9, 'overlap');
+    }
+  }
 });

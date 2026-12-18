@@ -29,7 +29,7 @@ export const PLAYER = {
 };
 
 // 보스 순서 (앞에서부터 싸운다)
-export const BOSS_ORDER = ['golem', 'wind'];
+export const BOSS_ORDER = ['golem', 'wind', 'fire'];
 
 // 보스. delay = 빨간 예고가 보이는 시간, dmg = 피해, arc = 부채꼴 각도(도)
 // gap ~ gap+gapRand 초 = 큰 패턴이 끝나고 다음 큰 패턴까지 쉬는 시간 (평소 공격은 그 사이에도 함)
@@ -50,5 +50,18 @@ export const BOSSES = {
     // speed: 플레이어(180)보다 느림 / life: 유지 시간 / cd: 소환부터 다음 소환까지 최소 시간 (그 전엔 돌풍)
     // spawnDist: 보스 앞 몇 픽셀에 생기는지
     tornado: { delay: 0.8, r: 14, spawnDist: 30, speed: 110, life: 4.5, cd: 9, dmg: 1, tickCd: 1, recover: 0.4 },
+  },
+  fire: {
+    name: '불 악마', hp: 550, r: 18, speed: 35, gap: 2, gapRand: 1.2,
+    stopDist: 70,   // 이보다 가까우면 더 다가오지 않는다
+    normalEvery: 3, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
+    // 포물선 화염구: min~max 개(하나는 플레이어 자리, 나머지는 주변 spread 안), 떨어질 자리 빨간 원 delay 초 → 폭발
+    lob:   { delay: 0.9, min: 1, max: 2, r: 22, spread: 70, dmg: 1 },
+    // 직선 연발: 경고선 delay 초 → 같은 방향으로 count 발을 interval 초 간격으로
+    burst: { delay: 0.6, count: 3, interval: 0.15, len: 300, w: 10, speed: 260, dmg: 1, r: 4 },
+    breath:   { delay: 1, len: 420, w: 26, dmg: 2, recover: 0.6 },              // 불 뿜기: 직선
+    // 불바다: 원 min~max 개(하나는 플레이어 자리, 나머지는 그 주변 spread 안) → 불기둥 dmg, 그 자리에 불 장판
+    sea:      { delay: 1.2, min: 3, max: 4, r: 30, spread: 110, dmg: 1,
+                fieldLife: 8, fieldDmg: 1, fieldTick: 0.5, recover: 0.6 },
   },
 };

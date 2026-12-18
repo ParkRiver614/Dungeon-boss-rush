@@ -74,6 +74,11 @@ export function homingHazard(world, x, y, speed, life, dmg, tickCd, opts = {}) {
   world.hazards.push({ kind: 'tornado', x, y, r: 14, speed, life, maxLife: life, dmg, tickCd, tickT: 0, ...opts });
 }
 
+// 제자리에 life 초 남는 불 장판. 밟고 있으면 tickCd 초에 한 번 dmg.
+export function fireField(world, x, y, r, life, dmg, tickCd) {
+  world.hazards.push({ kind: 'fire', x, y, r, speed: 0, life, maxLife: life, dmg, tickCd, tickT: 0 });
+}
+
 // ---- 매 프레임 ----
 
 const HIT = { circle: circleHit, line: lineHit, fan: fanHit };
