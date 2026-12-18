@@ -34,6 +34,15 @@ export function damagePlayer(p, n) {
   return true;
 }
 
+// 버프 아이콘용: frac = 가려질 비율(1 = 막 썼음, 0 = 쓸 수 있음), left = 남은 초
+export function cooldowns(p) {
+  const dashEmpty = p.dashes < 1;
+  return [
+    { icon: 'iconSkill', frac: clamp(p.skillT / p.skillCd, 0, 1), left: Math.max(0, p.skillT) },
+    { icon: 'iconDash', frac: dashEmpty ? clamp(p.dashCdT / PLAYER.dashCd, 0, 1) : 0, left: dashEmpty ? p.dashCdT : 0, count: p.dashMax > 1 ? p.dashes : 0 },
+  ];
+}
+
 // 이동·회피·공격을 처리한다. 이번 프레임에 휘두른 공격이 있으면 그 공격을 돌려준다.
 export function updatePlayer(p, input, dt) {
   p.atkT -= dt; p.skillT -= dt; p.invT -= dt; p.dashT -= dt;
