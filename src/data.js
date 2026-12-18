@@ -12,7 +12,7 @@ export const PLAYER = {
   speed: 180,
   atk: 10,          // 기본 공격 피해
   atkCd: 0.35,      // 기본 공격 간격
-  atkRange: 34,     // 기본 공격 사거리
+  atkRange: 46,     // 기본 공격 사거리
   atkArc: 110,      // 기본 공격 부채꼴 각도
   skillMult: 3,     // 스킬 피해 = atk x skillMult
   skillCd: 4,
