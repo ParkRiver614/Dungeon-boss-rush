@@ -72,9 +72,6 @@ function drawTelegraphs() {
     if (f.kind === 'flash') {
       shapePath(f.tg, 1);
       ctx.fillStyle = `rgba(255,230,200,${f.t / 0.15 * 0.6})`; ctx.fill();
-    } else if (f.kind === 'rock') {
-      const d = (1 - f.t / f.dur) * f.len;   // 던진 돌이 직선을 따라 날아간다
-      drawSprite(ctx, 'rock', f.x + f.dir.x * d - 10, f.y + f.dir.y * d - 8);
     }
   }
 }
@@ -150,7 +147,18 @@ function draw() {
 
   drawTelegraphs();
   drawActors();
-  for (const s of world.shots) { ctx.fillStyle = s.color; ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2); }
+  for (const s of world.shots) {
+    if (s.sprite) {                          // 그림이 있는 탄(던진 돌)은 빙글빙글 돌며 날아간다
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(time * 12);
+      drawSprite(ctx, s.sprite, -s.r, -s.r * 0.8, { scale: (s.r * 2) / 10 });
+      ctx.restore();
+    } else {
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+    }
+  }
   ctx.font = '10px monospace'; ctx.textAlign = 'center';
   for (const n of world.numbers) { ctx.fillStyle = n.color; ctx.fillText(n.text, n.x, n.y); }
   if (player.hp > 0) { drawHpBar(player); drawBuffs(player); }
