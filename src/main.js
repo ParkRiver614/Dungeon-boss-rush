@@ -22,7 +22,7 @@ let time = 0;                        // 애니메이션용 시계
 const firstBoss = Math.max(0, BOSS_ORDER.indexOf(new URLSearchParams(location.search).get('boss')));
 
 let player, boss, world, stage;
-let intro = 0;                           // 남은 준비 시간 (0 아래로도 조금 내려가며 "시작!"을 보여 준다)
+let intro = 0;                           // 남은 준비 시간 (보스 이름 카드를 보여 준다)
 function startStage(i) {                 // i번째 보스와 싸움 시작 (플레이어 체력은 그대로)
   stage = i;
   intro = STAGE.intro;
@@ -53,7 +53,7 @@ function update(dt) {
     return;
   }
   shakeT -= dt;
-  if (intro > -1) intro -= dt;
+  if (intro > 0) intro -= dt;
   const ready = intro <= 0;              // 준비 시간이 끝났는가
   const swing = updatePlayer(player, input, dt);   // 플레이어는 준비 시간에도 움직일 수 있다
   if (swing) {
@@ -282,12 +282,11 @@ function drawHud() {
   ctx.fillStyle = '#4a2030'; ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = '#d94040'; ctx.fillRect(bx, by, bw * boss.hp / boss.maxHp, bh);
   label(boss.name, ARENA.w / 2, by + bh / 2, { size: 10 });
-  if (intro > 0) {                                       // 준비 시간: 보스 이름 + 카운트다운
-    label(boss.name, ARENA.w / 2, ARENA.h / 2 - 36, { size: 22, color: '#ffd166' });
-    label(String(Math.ceil(intro)), ARENA.w / 2, ARENA.h / 2, { size: 32 });
-  } else if (intro > -0.6) {                             // 끝나고 잠깐 "시작!"
-    ctx.globalAlpha = 1 + intro / 0.6;
-    label('시작!', ARENA.w / 2, ARENA.h / 2 - 10, { size: 28, color: '#ff7a5a' });
+  if (intro > 0) {                                       // 준비 시간: 어떤 보스인지 알려 주는 이름 카드
+    ctx.globalAlpha = Math.min(1, intro / 0.5);          // 마지막 0.5초 동안 사라지며 전투로 넘어간다
+    ctx.fillStyle = '#000a'; ctx.fillRect(0, ARENA.h / 2 - 34, ARENA.w, 56);
+    label(`보스 ${stage + 1}`, ARENA.w / 2, ARENA.h / 2 - 20, { size: 11, color: '#bbb' });
+    label(boss.name, ARENA.w / 2, ARENA.h / 2 + 2, { size: 26, color: '#ffd166' });
     ctx.globalAlpha = 1;
   }
   if (player.hp <= 0 || boss.hp <= 0) {
