@@ -36,6 +36,8 @@ saaskr 게임 어워드 출품작. 탑뷰 픽셀 보스러쉬, 캔버스 + 순�
   - `npm run test:e2e`: Playwright E2E (`e2e/`, 설치된 Edge 사용, 주소에 `?e2e`를 붙이면 `window.__game`으로 상태를 읽음)
 - 특정 보스부터 테스트하려면 주소에 `?boss=<id>`를 붙인다 (`BOSS_ORDER`의 id, 예: `?boss=wind`).
 - E2E에서 시간을 고정값으로 기다리지 말고 `waitForFunction`으로 조건을 기다린다.
+  - 금방 사라지는 상태(이펙트 등)는 확인한 그 순간의 값을 `waitForFunction`의 반환값으로 받아 검사한다 (확인과 읽기 사이에 캡처 등 다른 일을 끼우지 않는다).
+- E2E를 새로 쓰거나 고치면 `npx playwright test <파일> --repeat-each=10`으로 흔들림이 없는지 확인한다.
 
 ## 범위
 - 꼭: 플레이어, 땅 골렘, 바람 정령, 불 악마, 업그레이드 3택1, 일반/하드코어 모드, 보물방 엔딩.
