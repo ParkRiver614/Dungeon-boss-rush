@@ -28,6 +28,9 @@ export const PLAYER = {
   knockTime: 0.15,  // 밀려나는 데 걸리는 시간
 };
 
+// 스테이지: 보스가 나타나고 intro 초 동안은 움직이지도 공격하지도 않고 맞지도 않는다 (플레이어 준비 시간)
+export const STAGE = { intro: 2 };
+
 // 보스 순서 (앞에서부터 싸운다)
 export const BOSS_ORDER = ['golem', 'wind', 'fire'];
 

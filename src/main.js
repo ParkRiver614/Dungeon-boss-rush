@@ -1,4 +1,4 @@
-import { ARENA, BOSS_ORDER } from './data.js';
+import { ARENA, BOSS_ORDER, STAGE } from './data.js';
 import { createInput, fanHit } from './engine.js';
 import { createPlayer, updatePlayer, cooldowns, cdText } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
@@ -22,8 +22,10 @@ let time = 0;                        // 애니메이션용 시계
 const firstBoss = Math.max(0, BOSS_ORDER.indexOf(new URLSearchParams(location.search).get('boss')));
 
 let player, boss, world, stage;
+let intro = 0;                           // 남은 준비 시간 (0 아래로도 조금 내려가며 "시작!"을 보여 준다)
 function startStage(i) {                 // i번째 보스와 싸움 시작 (플레이어 체력은 그대로)
   stage = i;
+  intro = STAGE.intro;
   const fresh = createPlayer();
   player.x = fresh.x; player.y = fresh.y;
   boss = createBoss(BOSS_ORDER[i]);
@@ -38,7 +40,7 @@ reset();
 
 // 주소 끝에 ?e2e 를 붙이면 자동 테스트(Playwright)가 게임 상태를 읽을 수 있다.
 if (new URLSearchParams(location.search).has('e2e')) {
-  window.__game = { get player() { return player; }, get boss() { return boss; }, get world() { return world; } };
+  window.__game = { get player() { return player; }, get boss() { return boss; }, get world() { return world; }, get intro() { return intro; } };
 }
 
 function update(dt) {
@@ -51,9 +53,11 @@ function update(dt) {
     return;
   }
   shakeT -= dt;
-  const swing = updatePlayer(player, input, dt);
+  if (intro > -1) intro -= dt;
+  const ready = intro <= 0;              // 준비 시간이 끝났는가
+  const swing = updatePlayer(player, input, dt);   // 플레이어는 준비 시간에도 움직일 수 있다
   if (swing) {
-    const hit = !boss.untargetable && fanHit(swing, boss);
+    const hit = ready && !boss.untargetable && fanHit(swing, boss);   // 준비 시간엔 보스가 안 맞는다
     if (hit) {
       boss.hp = Math.max(0, boss.hp - swing.dmg);
       boss.flash = 0.08;
@@ -61,7 +65,7 @@ function update(dt) {
     }
     attackFx(swing, hit);
   }
-  updateBoss(boss, world, dt);
+  if (ready) updateBoss(boss, world, dt);   // 준비 시간엔 보스가 움직이지도 공격하지도 않는다
   updateWorld(world, dt);
 }
 
@@ -207,7 +211,11 @@ function drawTelegraphs() {
 // 화면 아래쪽에 있는 것을 나중에 그려야 앞에 있는 것처럼 보인다.
 function drawActors() {
   const actors = [{ y: player.y, draw: () => drawPlayer(ctx, player, time) }];
-  if (boss.hp > 0) actors.push({ y: boss.y, draw: () => DRAW_BOSS[boss.id](ctx, boss, time) });
+  if (boss.hp > 0) actors.push({ y: boss.y, draw: () => {
+    ctx.globalAlpha = intro > 0 ? 0.3 + 0.7 * (1 - intro / STAGE.intro) : 1;   // 준비 시간 동안 서서히 나타난다
+    DRAW_BOSS[boss.id](ctx, boss, time);
+    ctx.globalAlpha = 1;
+  } });
   for (const h of world.hazards) if (h.kind === 'tornado') actors.push({ y: h.y, draw: () => drawTornado(ctx, h, time) });
   actors.sort((a, b) => a.y - b.y).forEach(a => a.draw());
 }
@@ -274,6 +282,14 @@ function drawHud() {
   ctx.fillStyle = '#4a2030'; ctx.fillRect(bx, by, bw, bh);
   ctx.fillStyle = '#d94040'; ctx.fillRect(bx, by, bw * boss.hp / boss.maxHp, bh);
   label(boss.name, ARENA.w / 2, by + bh / 2, { size: 10 });
+  if (intro > 0) {                                       // 준비 시간: 보스 이름 + 카운트다운
+    label(boss.name, ARENA.w / 2, ARENA.h / 2 - 36, { size: 22, color: '#ffd166' });
+    label(String(Math.ceil(intro)), ARENA.w / 2, ARENA.h / 2, { size: 32 });
+  } else if (intro > -0.6) {                             // 끝나고 잠깐 "시작!"
+    ctx.globalAlpha = 1 + intro / 0.6;
+    label('시작!', ARENA.w / 2, ARENA.h / 2 - 10, { size: 28, color: '#ff7a5a' });
+    ctx.globalAlpha = 1;
+  }
   if (player.hp <= 0 || boss.hp <= 0) {
     ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
     label(player.hp <= 0 ? '쓰러졌다' : '보스 처치!', ARENA.w / 2, ARENA.h / 2 - 8, { size: 24 });
