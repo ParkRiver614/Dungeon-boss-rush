@@ -54,8 +54,11 @@ export const BOSSES = {
   fire: {
     name: '불 악마', hp: 550, r: 18, speed: 35, gap: 2, gapRand: 1.2,
     stopDist: 70,   // 이보다 가까우면 더 다가오지 않는다
-    // 평소: every 초마다 손에 불꽃을 모으고(경고 부채꼴 delay 초) 파이어볼 count 개를 spread 도 안에
-    fireball: { every: 3, delay: 0.5, count: 5, spread: 50, warnRange: 120, speed: 170, dmg: 1, r: 4 },
+    normalEvery: 3, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
+    // 포물선 화염구: min~max 개(하나는 플레이어 자리, 나머지는 주변 spread 안), 떨어질 자리 빨간 원 delay 초 → 폭발
+    lob:   { delay: 0.9, min: 1, max: 2, r: 22, spread: 70, dmg: 1 },
+    // 직선 연발: 경고선 delay 초 → 같은 방향으로 count 발을 interval 초 간격으로
+    burst: { delay: 0.6, count: 3, interval: 0.15, len: 300, w: 10, speed: 260, dmg: 1, r: 4 },
     breath:   { delay: 1, len: 420, w: 26, dmg: 2, recover: 0.6 },              // 불 뿜기: 직선
     // 불바다: 원 min~max 개(하나는 플레이어 자리, 나머지는 그 주변 spread 안) → 불기둥 dmg, 그 자리에 불 장판
     sea:      { delay: 1.2, min: 3, max: 4, r: 30, spread: 110, dmg: 1,

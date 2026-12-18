@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { BOSSES } from '../src/data.js';
 
 const open = async (page, query) => {
   const errors = [];
@@ -19,15 +20,21 @@ const forcePattern = (page, rnd) => page.evaluate(r => {
   b.cd = 99;                               // 평소 파이어볼은 잠시 멈춤
 }, rnd);
 
-test('TC-070 ?boss=fire 로 불 악마부터 시작하고, 파이어볼 5개를 쏜다', async ({ page }, info) => {
+test('TC-070 ?boss=fire 로 시작, 평소 공격은 포물선 화염구 → 직선 연발 번갈아', async ({ page }, info) => {
   const errors = await open(page, '&boss=fire');
   expect(await page.evaluate(() => window.__game.boss.name)).toBe('불 악마');
+  await page.evaluate(() => { window.__game.boss.patternT = 999; });   // 큰 패턴은 잠시 멈춤
+  // 1) 화염구: 날아가는 그림 + 떨어질 자리 빨간 원
+  await page.waitForFunction(() => window.__game.world.fx.some(f => f.kind === 'lob'));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: info.outputPath('lob.png') });
+  // 2) 3초 뒤 연발: 파이어볼 3발
   const n = await (await page.waitForFunction(() => {
     const s = window.__game.world.shots.filter(x => x.sprite === 'fireball');
-    return s.length > 0 && s.length;
-  })).jsonValue();
-  expect(n).toBe(5);
-  await page.screenshot({ path: info.outputPath('fireballs.png') });
+    return s.length === 3 && s.length;
+  }, null, { timeout: 8000 })).jsonValue();
+  expect(n).toBe(3);
+  await page.screenshot({ path: info.outputPath('burst.png') });
   expect(errors).toEqual([]);
 });
 
@@ -43,10 +50,11 @@ test('TC-071 불 뿜기: 빨간 직선 예고 뒤 불길', async ({ page }, info
 test('TC-072 불바다: 빨간 원 3~4개 뒤 그 자리에 불 장판', async ({ page }, info) => {
   await open(page, '&boss=fire');
   await forcePattern(page, 0.9);
-  const circles = await (await page.waitForFunction(() => {
-    const c = window.__game.world.telegraphs.filter(t => t.shape === 'circle');
+  // 평소 공격(화염구)의 원도 빨간 원이라, 불바다 원(반지름 sea.r)만 센다
+  const circles = await (await page.waitForFunction(r => {
+    const c = window.__game.world.telegraphs.filter(t => t.shape === 'circle' && t.r === r);
     return c.length > 0 && c.length;
-  })).jsonValue();
+  }, BOSSES.fire.sea.r)).jsonValue();
   expect(circles).toBeGreaterThanOrEqual(3);
   expect(circles).toBeLessThanOrEqual(4);
   const fields = await (await page.waitForFunction(() => {

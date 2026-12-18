@@ -240,18 +240,58 @@ test('fire field hurts every 0.5s while standing in it and is gone after 8s', ()
   assert.equal(w.hazards.length, 0);
 });
 
-test('fire demon shoots a 5-fireball fan every 3s', () => {
+test('fire demon normal attack alternates: lob, burst, lob (every 3s)', () => {
   const B = BOSSES.fire;
   const p = createPlayer();
   const b = createBoss('fire');
   const w = createWorld(p, b);
-  b.patternT = 99;
-  runFor(b, w, p, B.fireball.delay + 0.05);
-  assert.equal(w.shots.length, B.fireball.count);
-  assert.ok(w.shots.every(s => s.sprite === 'fireball'));
-  w.shots.length = 0;
-  runFor(b, w, p, B.fireball.every - 0.1);
-  assert.equal(w.shots.length, 0, 'not again before 3s');
+  b.patternT = 999;
+  const seen = [];
+  for (let t = 0; t < B.normalEvery * 3 - 0.1; t += 0.01) {
+    const before = b.act;
+    updateBoss(b, w, 0.01); updateWorld(w, 0.01); p.invT = 9;
+    if (b.act && b.act !== before) seen.push(b.normalName);
+  }
+  assert.deepEqual(seen, ['lob', 'burst', 'lob']);
+});
+
+test('lob: 1~2 red circles (one on the player), then explode for 1', () => {
+  const L = BOSSES.fire.lob;
+  for (let i = 0; i < 20; i++) {
+    const p = createPlayer();
+    const b = createBoss('fire');
+    const w = createWorld(p, b);
+    b.patternT = 999;
+    updateBoss(b, w, 0.01);
+    const c = w.telegraphs.filter(t => t.shape === 'circle');
+    assert.ok(c.length >= L.min && c.length <= L.max, `${c.length} circles`);
+    assert.ok(c.every(t => t.dmg === L.dmg && t.r === L.r));
+    assert.ok(c.some(t => t.x === p.x && t.y === p.y), 'one lands on the player');
+    if (c.length === 2) assert.ok(Math.hypot(c[0].x - c[1].x, c[0].y - c[1].y) >= L.r * 2 - 1e-9, 'no overlap');
+    assert.equal(w.shots.length, 0, 'no fan of fireballs any more');
+    runFor(b, w, p, L.delay + 0.05, false);
+    assert.equal(p.hp, p.maxHp - L.dmg);
+    assert.ok(w.fx.some(f => f.kind === 'boom'));
+  }
+});
+
+test('burst: red line, then 3 fireballs one after another along the same line', () => {
+  const U = BOSSES.fire.burst;
+  const p = createPlayer();
+  const b = createBoss('fire');
+  const w = createWorld(p, b);
+  b.patternT = 999;
+  b.nextNormal = 'burst';
+  p.x = b.x; p.y = b.y + 200;
+  updateBoss(b, w, 0.01);
+  assert.ok(w.telegraphs.some(t => t.shape === 'line' && t.dmg === 0));
+  runFor(b, w, p, U.delay + 0.02);
+  assert.equal(w.shots.length, 1);
+  runFor(b, w, p, U.interval);
+  assert.equal(w.shots.length, 2);
+  runFor(b, w, p, U.interval);
+  assert.equal(w.shots.length, U.count);
+  assert.ok(w.shots.every(s => s.sprite === 'fireball' && Math.abs(s.vx) < 1e-9 && s.vy > 0), 'same locked direction');
 });
 
 test('fire breath: 1s red line, then 2 damage on the line, none if you step aside', () => {

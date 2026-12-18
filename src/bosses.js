@@ -141,24 +141,60 @@ function* tornado(b, w) {
 
 // ---------------- 불 악마 ----------------
 
+// 플레이어 자리 하나 + 그 주변 자리들, 반지름 r 원끼리 겹치지 않게 n 개 (경기장 안). 불바다·화염구가 같이 쓴다.
+function spotsAround(p, n, r, spread) {
+  const spots = [{ x: p.x, y: p.y }];
+  for (let tries = 0; spots.length < n && tries < 100; tries++) {
+    const a = Math.random() * Math.PI * 2, d = r * 2 + Math.random() * spread;
+    const s = {
+      x: clamp(p.x + Math.cos(a) * d, ARENA.wall + r, ARENA.w - ARENA.wall - r),
+      y: clamp(p.y + Math.sin(a) * d, ARENA.wall + r, ARENA.h - ARENA.wall - r),
+    };
+    if (spots.every(o => Math.hypot(o.x - s.x, o.y - s.y) >= r * 2)) spots.push(s);  // 겹치면 다시 뽑는다
+  }
+  return spots;
+}
+
 function fireNormal(b, w, dt) {
   const F = BOSSES.fire;
   const p = w.player;
   b.face = dirTo(b, p);
   b.moving = Math.hypot(p.x - b.x, p.y - b.y) > F.stopDist;
   if (b.moving) step(b, b.face, F.speed * dt);       // 천천히 다가온다
-  if (b.cd <= 0) start(b, fireball(b, w));            // 3초마다 파이어볼
+  if (b.cd <= 0) {                                    // 3초마다 화염구 ↔ 연발 번갈아
+    b.normalName = b.nextNormal || 'lob';
+    b.nextNormal = b.normalName === 'lob' ? 'burst' : 'lob';
+    start(b, b.normalName === 'lob' ? lobFire(b, w) : burstFire(b, w));
+  }
 }
 
-function* fireball(b, w) {
-  const F = BOSSES.fire.fireball;
-  b.cd = F.every;                                     // 다음 파이어볼까지
+function* lobFire(b, w) {
+  const L = BOSSES.fire.lob;
+  b.cd = BOSSES.fire.normalEvery;                     // 다음 평소 공격까지
+  b.face = dirTo(b, w.player);
+  b.pose = 'charge';                                  // 손에 불꽃이 모인다
+  const n = L.min + Math.floor(Math.random() * (L.max - L.min + 1));  // 1~2개
+  const spots = spotsAround(w.player, n, L.r, L.spread);
+  for (const s of spots) {
+    circleSlam(w, s.x, s.y, L.r, L.delay, L.dmg);     // 떨어질 자리에 빨간 원
+    w.fx.push({ kind: 'lob', x: b.x, y: b.y - 10, tx: s.x, ty: s.y, t: L.delay, dur: L.delay }); // 포물선으로 날아가는 그림
+  }
+  yield L.delay;                                      // 떨어지는 순간 원 안이면 1
+  for (const s of spots) w.fx.push({ kind: 'boom', x: s.x, y: s.y, r: L.r, t: 0.3, dur: 0.3 });
+}
+
+function* burstFire(b, w) {
+  const U = BOSSES.fire.burst;
+  b.cd = BOSSES.fire.normalEvery;
   const dir = dirTo(b, w.player);                     // 방향 고정
   b.face = dir;
-  b.pose = 'charge';                                  // 손에 불꽃이 모인다
-  meleeFan(w, b, dir, F.warnRange, F.spread, F.delay, 0); // 쏠 범위에 빨간 부채꼴 (경고)
-  yield F.delay;
-  fanShot(w, b, dir, F.count, F.spread, F.speed, F.dmg, { r: F.r, sprite: 'fireball' }); // 5개를 부채꼴로
+  b.pose = 'charge';
+  lineThrow(w, b, dir, U.len, U.w, U.delay, 0);       // 빨간 경고선
+  yield U.delay;
+  for (let i = 0; i < U.count; i++) {                 // 같은 방향으로 3발을 차례로
+    fanShot(w, b, dir, 1, 0, U.speed, U.dmg, { r: U.r, sprite: 'fireball' });
+    if (i < U.count - 1) yield U.interval;
+  }
 }
 
 function* breath(b, w) {
@@ -178,15 +214,7 @@ function* seaOfFire(b, w) {
   const p = w.player;
   b.pose = 'slam';                                    // 바닥을 내리친다
   const n = S.min + Math.floor(Math.random() * (S.max - S.min + 1));  // 원 3~4개
-  const spots = [{ x: p.x, y: p.y }];                 // 하나는 지금 플레이어 자리
-  for (let tries = 0; spots.length < n && tries < 100; tries++) {  // 나머지는 그 주변 아무 데나 (경기장 안)
-    const a = Math.random() * Math.PI * 2, d = S.r * 2 + Math.random() * S.spread;
-    const s = {
-      x: clamp(p.x + Math.cos(a) * d, ARENA.wall + S.r, ARENA.w - ARENA.wall - S.r),
-      y: clamp(p.y + Math.sin(a) * d, ARENA.wall + S.r, ARENA.h - ARENA.wall - S.r),
-    };
-    if (spots.every(o => Math.hypot(o.x - s.x, o.y - s.y) >= S.r * 2)) spots.push(s);  // 겹치면 다시 뽑는다
-  }
+  const spots = spotsAround(p, n, S.r, S.spread);    // 하나는 플레이어 자리, 나머지는 주변 (안 겹침)
   for (const s of spots) circleSlam(w, s.x, s.y, S.r, S.delay, S.dmg);  // 빨간 원
   yield S.delay;                                      // 1.2초
   for (const s of spots) {                            // 불기둥이 솟고, 그 자리에 불 장판 8초

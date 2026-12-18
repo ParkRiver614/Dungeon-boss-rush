@@ -121,6 +121,21 @@ function drawAttackFx() {
       ctx.fillStyle = f.gold ? (k < 0.4 ? '#fff3c4' : '#ffb020') : (k < 0.5 ? '#ffffff' : '#c9c4d6');
       ctx.fillRect(f.x + f.vx * e * (1 - k * 0.5) - f.size / 2, f.y + f.vy * e * (1 - k * 0.5) - f.size / 2, f.size, f.size);
       ctx.globalAlpha = 1;
+    } else if (f.kind === 'lob') {           // 포물선 화염구: 바닥엔 그림자, 공중엔 화염구
+      const gx = f.x + (f.tx - f.x) * k, gy = f.y + (f.ty - f.y) * k, z = Math.sin(k * Math.PI) * 60;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.ellipse(gx, gy, 5, 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.translate(gx, gy - z); ctx.rotate(time * 12);
+      drawSprite(ctx, 'fireball', -6, -6, { scale: 3 });
+      ctx.restore();
+    } else if (f.kind === 'boom') {          // 폭발: 주황 고리가 퍼지고 노란 속이 꺼진다
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = '#ff5a1f';
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * (0.6 + 0.5 * k), 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 0.6 * (1 - k), 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
     } else if (f.kind === 'impact') {
       const s = f.scale;
       ctx.strokeStyle = `rgba(255,243,196,${1 - k})`;
