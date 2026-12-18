@@ -3,7 +3,7 @@ import { createInput, fanHit } from './engine.js';
 import { createPlayer, updatePlayer, cooldowns, cdText } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
-import { drawSprite, drawPlayer, drawGolem, drawWind, drawTornado } from './sprites.js';
+import { SPRITES, drawSprite, drawPlayer, drawGolem, drawWind, drawTornado } from './sprites.js';
 
 import { drawBackground } from './background.js';
 
@@ -254,11 +254,12 @@ function draw() {
   drawActors();
   drawAttackFx();
   for (const s of world.shots) {
-    if (s.sprite) {                          // 그림이 있는 탄(던진 돌)은 빙글빙글 돌며 날아간다
+    if (s.sprite) {                          // 그림이 있는 탄(던진 돌, 돌조각)은 판정 크기에 맞춰 빙글빙글 돌며 날아간다
+      const rows = SPRITES[s.sprite].rows, scale = (s.r * 2) / rows[0].length;
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(time * 12);
-      drawSprite(ctx, s.sprite, -s.r, -s.r * 0.8, { scale: (s.r * 2) / 10 });
+      drawSprite(ctx, s.sprite, -rows[0].length * scale / 2, -rows.length * scale / 2, { scale });
       ctx.restore();
     } else {
       ctx.fillStyle = s.color;

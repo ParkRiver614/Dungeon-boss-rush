@@ -48,6 +48,7 @@ export const SPRITES = {
   golem:     { pal: P_ROCK, rows: [...golemTop, '...krrrk....krrrk...', '...krlrk....krlrk...', '...kkkkk....kkkkk...'] },
   golemWalk: { pal: P_ROCK, rows: [...golemTop, '...krrrk....krrrk...', '...kkkkk....krlrk...', '............kkkkk...'] },
   golemArm: { pal: P_ROCK, rows: ['.kkk.', 'krrrk', 'krlrk', 'krrrk', 'krrrk', 'kllrk', 'klllk', '.kkk.'] },
+  shard: { pal: P_ROCK, rows: ['..k.', '.klk', 'krrk', 'kkk.'] },   // 강하 착지 파편 (작은 돌조각)
   rock: {
     pal: P_ROCK,
     rows: ['..kkkkkk..', '.krrllrrk.', 'krrllllrrk', 'krrrrrrrrk', 'krkrrrrrrk', 'krrrrrkrrk', '.krrrrrrk.', '..kkkkkk..'],

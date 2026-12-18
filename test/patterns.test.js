@@ -4,6 +4,7 @@ import { createWorld, updateWorld, fanShot, radialShot, circleSlam, homingHazard
 import { createBoss, updateBoss } from '../src/bosses.js';
 import { createPlayer, updatePlayer } from '../src/player.js';
 import { BOSSES, PLAYER, ARENA } from '../src/data.js';
+import { SPRITES } from '../src/sprites.js';
 
 const still = { keys: new Set(), mouse: { x: 0, y: 0 }, pressed: () => false, consumeClick: () => false };
 
@@ -187,4 +188,22 @@ test('tornado warning circle is exactly where and as big as the tornado', () => 
   const h = w.hazards[0];                           // 생긴 바로 그 프레임 (한 프레임 이동분만 차이)
   assert.equal(warn.r, h.r);
   assert.ok(Math.hypot(warn.x - h.x, warn.y - h.y) <= T.speed * 0.01 + 1e-9);
+});
+test('TC-022 golem slam shards are small pixel-art rock pieces, same size as their hitbox', () => {
+  const S = BOSSES.golem.slam;
+  const p = createPlayer();
+  const b = createBoss('golem');
+  const w = createWorld(p, b);
+  b.patternT = 0;
+  const rnd = Math.random;
+  Math.random = () => 0.1;                          // [강하, 쓰로잉] 중 강하
+  try { updateBoss(b, w, 0.01); } finally { Math.random = rnd; }
+  assert.equal(b.pattern, '강하');
+  for (let t = 0; t < S.delay + 0.2 && !w.shots.length; t += 0.01) { updateBoss(b, w, 0.01); updateWorld(w, 0.01); p.invT = 9; }
+  assert.equal(w.shots.length, S.shards);
+  for (const s of w.shots) {
+    assert.equal(s.sprite, 'shard');
+    assert.equal(s.r, S.shardR);
+    assert.equal(SPRITES.shard.rows[0].length * 2, s.r * 2, 'sprite drawn at 2x is as wide as the hitbox');
+  }
 });
