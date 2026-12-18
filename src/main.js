@@ -20,6 +20,11 @@ function reset() {
 }
 reset();
 
+// 주소 끝에 ?e2e 를 붙이면 자동 테스트(Playwright)가 게임 상태를 읽을 수 있다.
+if (new URLSearchParams(location.search).has('e2e')) {
+  window.__game = { get player() { return player; }, get boss() { return boss; }, get world() { return world; } };
+}
+
 function update(dt) {
   time += dt;
   if (player.hp <= 0 || boss.hp <= 0) {

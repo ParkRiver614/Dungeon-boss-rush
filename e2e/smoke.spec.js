@@ -1,0 +1,35 @@
+import { test, expect } from '@playwright/test';
+
+// 테스트 이름의 TC 번호는 docs/test-cases.md 와 같다.
+
+let errors;
+test.beforeEach(async ({ page }) => {
+  errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/?e2e');                       // ?e2e 면 window.__game 으로 게임 상태를 읽을 수 있다
+  await page.waitForFunction(() => window.__game);
+});
+
+test('TC-001 게임이 에러 없이 열린다', async ({ page }) => {
+  await page.waitForTimeout(500);
+  expect(errors).toEqual([]);
+  expect(await page.evaluate(() => window.__game.player.hp)).toBe(10);
+  expect(await page.evaluate(() => window.__game.boss.name)).toBe('땅 골렘');
+});
+
+test('TC-002 D 키를 누르고 있으면 오른쪽으로 움직인다', async ({ page }) => {
+  const x0 = await page.evaluate(() => window.__game.player.x);
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(300);
+  await page.keyboard.up('KeyD');
+  expect(await page.evaluate(() => window.__game.player.x)).toBeGreaterThan(x0 + 20);
+});
+
+test('TC-004 캔버스에서 오른쪽 클릭해도 브라우저 메뉴가 뜨지 않는다', async ({ page }) => {
+  const prevented = await page.evaluate(() => {
+    const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    document.getElementById('game').dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  expect(prevented).toBe(true);
+});
