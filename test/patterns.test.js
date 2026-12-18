@@ -93,7 +93,7 @@ test('telegraph deals damage only after its delay', () => {
   assert.equal(w.telegraphs.length, 0);
 });
 
-for (const id of ['golem', 'wind', 'fire']) test(`${id} rests at least 2s between patterns (100 patterns)`, () => {
+for (const id of ['golem', 'wind', 'fire']) test(`${id} rests at least its gap between big patterns (100 patterns)`, () => {
   const p = createPlayer();
   const b = createBoss(id);
   const w = createWorld(p, b);
@@ -111,7 +111,7 @@ for (const id of ['golem', 'wind', 'fire']) test(`${id} rests at least 2s betwee
     if (!b.pattern && prev) lastEnd = t;
     prev = b.pattern;
   }
-  assert.ok(minGap >= 2 - 1e-6, `min gap ${minGap}`);
+  assert.ok(minGap >= BOSSES[id].gap - 1e-6, `min gap ${minGap} < ${BOSSES[id].gap}`);
 });
 
 test('TC-024 golem throw: warning line first, then a visible rock flies along it', () => {
