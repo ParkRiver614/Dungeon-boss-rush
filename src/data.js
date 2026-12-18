@@ -46,6 +46,7 @@ export const BOSSES = {
     approach: 240,  // 이보다 멀면 조금 다가온다
     shard:   { every: 1.5, delay: 0.4, len: 300, w: 6, speed: 230, dmg: 1 },               // 평소: 바람 파편
     gust:    { delay: 1, range: 240, arc: 70, min: 5, max: 7, speed: 210, dmg: 1, push: 40, recover: 0.4 },
-    tornado: { delay: 0.8, r: 14, speed: 110, life: 6, dmg: 1, tickCd: 1, recover: 0.4 },  // 플레이어(180)보다 느림
+    // speed: 플레이어(180)보다 느림 / life: 유지 시간 / cd: 소환부터 다음 소환까지 최소 시간 (그 전엔 돌풍)
+    tornado: { delay: 0.8, r: 14, speed: 110, life: 4.5, cd: 9, dmg: 1, tickCd: 1, recover: 0.4 },
   },
 };

@@ -17,6 +17,8 @@ export function createBoss(id) {
     pattern: null,         // 지금 쓰는 큰 패턴 이름 (평소 공격 중이면 null)
     patternT: d.gap,       // 다음 큰 패턴까지 남은 시간
     cd: 0,                 // 평소 공격 쿨타임
+    t: 0,                  // 등장한 뒤 흐른 시간
+    nextTornado: 0,        // 바람 정령: 이 시각 전에는 회오리를 못 쓴다
     untargetable: false,   // 공중에 있어서 맞지 않음
     flash: 0,              // 맞았을 때 하얗게 번쩍
   };
@@ -125,8 +127,9 @@ function* gust(b, w) {
 }
 
 function* tornado(b, w) {
-  if (w.hazards.some(h => h.kind === 'tornado')) { yield* gust(b, w); return; } // 회오리는 한 번에 하나만
   const T = BOSSES.wind.tornado;
+  if (b.t < b.nextTornado) { yield* gust(b, w); return; }  // 회오리 쿨타임 중이면 돌풍을 대신 쓴다
+  b.nextTornado = b.t + T.cd;
   b.pose = 'push';                                 // 두 팔을 앞으로 뻗는다
   const at = { x: b.x + b.face.x * 30, y: b.y + b.face.y * 30 };
   circleSlam(w, at.x, at.y, T.r + 6, T.delay, 0);  // 생길 자리에 빨간 원 (경고)
@@ -146,6 +149,7 @@ const AI = {
 export function updateBoss(b, w, dt) {
   if (b.hp <= 0) return;
   const def = AI[b.id], d = BOSSES[b.id];
+  b.t += dt;
   b.patternT -= dt;
   b.cd -= dt;
   b.flash -= dt;

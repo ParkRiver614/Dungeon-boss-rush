@@ -152,3 +152,24 @@ test('rock hits the player who stays on the line', () => {
   for (let t = 0; t < 2; t += 0.01) { updateBoss(b, w, 0.01); updateWorld(w, 0.01); p.x = b.x; p.y = b.y + 150; }
   assert.equal(p.hp, p.maxHp - BOSSES.golem.throw.dmg);
 });
+test('tornado is not summoned again within its cooldown', () => {
+  const T = BOSSES.wind.tornado;
+  const p = createPlayer();
+  const b = createBoss('wind');
+  const w = createWorld(p, b);
+  const rnd = Math.random;
+  Math.random = () => 0.9;                          // 큰 패턴을 항상 회오리로 뽑는다
+  const spawns = [];
+  try {
+    for (let t = 0; t < 40; t += 0.05) {
+      const before = w.hazards.length;
+      updateBoss(b, w, 0.05);
+      updateWorld(w, 0.05);
+      p.hp = p.maxHp;
+      if (w.hazards.length > before) spawns.push(t);
+    }
+  } finally { Math.random = rnd; }
+  assert.ok(spawns.length >= 3, `spawns ${spawns}`);
+  for (let i = 1; i < spawns.length; i++) assert.ok(spawns[i] - spawns[i - 1] >= T.cd - 1e-6, `gap ${spawns[i] - spawns[i - 1]}`);
+  assert.ok(T.life < T.cd, 'a quiet time with no tornado between two tornados');
+});
