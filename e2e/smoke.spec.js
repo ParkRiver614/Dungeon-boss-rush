@@ -33,3 +33,18 @@ test('TC-004 캔버스에서 오른쪽 클릭해도 브라우저 메뉴가 뜨�
   });
   expect(prevented).toBe(true);
 });
+
+test('TC-015 글씨가 흐리지 않게, 캔버스 해상도가 화면에 보이는 크기 이상이다', async ({ page }) => {
+  const [backing, shown] = await page.evaluate(() => {
+    const c = document.getElementById('game');
+    return [c.width, c.getBoundingClientRect().width * devicePixelRatio];
+  });
+  expect(backing).toBeGreaterThanOrEqual(shown);
+});
+test('TC-013 스킬·회피를 쓰면 발밑 아이콘에 쿨타임이 보인다', async ({ page }, info) => {
+  await page.locator('#game').click({ button: 'right', position: { x: 800, y: 300 } });
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__game.player.skillT > 0 && window.__game.player.dashes === 0);
+  await page.evaluate(() => { window.__game.boss.hp -= 120; });   // 보스 체력 바도 줄어든 모습으로
+  await page.screenshot({ path: info.outputPath('hud.png') });
+});

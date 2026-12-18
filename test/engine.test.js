@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { norm, circleHit, clamp, createInput } from '../src/engine.js';
+import { norm, circleHit, clamp, createInput, toCanvas } from '../src/engine.js';
 import { INPUT } from '../src/data.js';
 
 test('norm(0,0) is zero, not NaN', () => {
@@ -64,4 +64,8 @@ test('a stale key press expires too (Enter during fight does not restart on deat
   assert.equal(input.pressed('Enter'), false);
   dom.key('Enter');
   assert.equal(input.pressed('Enter'), true);
+});
+test('toCanvas returns game coords even when the canvas is drawn at a higher resolution', () => {
+  const canvas = { width: 1920, height: 1080, getBoundingClientRect: () => ({ left: 10, top: 20, width: 1280, height: 720 }) };
+  assert.deepEqual(toCanvas(canvas, 10 + 640, 20 + 360), { x: 320, y: 180 });
 });
