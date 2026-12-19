@@ -2,8 +2,8 @@
 //   yield 1.2  →  1.2초 기다린다
 //   yield      →  다음 프레임까지 기다린다 (그 프레임의 dt 를 돌려받음)
 // 그래서 패턴 코드를 위에서 아래로 "예고 → 기다림 → 공격 → 쉼" 순서대로 읽을 수 있다.
-import { BOSSES, ARENA } from './data.js';
-import { clamp, dirTo } from './engine.js';
+import { BOSSES, ARENA, ROAM } from './data.js';
+import { clamp, dirTo, lineHit } from './engine.js';
 import { meleeFan, circleSlam, lineThrow, radialShot, fanShot, homingHazard, fireField } from './patterns.js';
 
 export function createBoss(id) {
@@ -17,6 +17,7 @@ export function createBoss(id) {
     pattern: null,         // 지금 쓰는 큰 패턴 이름 (평소 공격 중이면 null)
     patternT: d.gap,       // 다음 큰 패턴까지 남은 시간
     cd: 0,                 // 평소 공격 쿨타임
+    goal: null, goalT: 0,  // 돌아다닐 때 걸어가는 목적지 / 목적지를 다시 고를 때까지 남은 시간
     t: 0,                  // 등장한 뒤 흐른 시간
     nextTornado: 0,        // 바람 정령: 이 시각 전에는 회오리를 못 쓴다
     untargetable: false,   // 공중에 있어서 맞지 않음
@@ -27,6 +28,39 @@ export function createBoss(id) {
 const start = (b, gen, pattern = null) => { b.act = gen; b.wait = 0; b.pattern = pattern; };
 const step = (b, dir, dist) => { b.x += dir.x * dist; b.y += dir.y * dist; };
 
+// ---------------- 이동 ----------------
+
+// 다음에 걸어갈 자리: 플레이어에게서 near~far 픽셀 떨어진 곳을 무작위로 여러 개 뽑고,
+// 너무 가까운 자리나 플레이어에 막힌 자리는 버린다.
+// 플레이어가 near 보다 가까우면 남은 것 중 가장 반대쪽을 고른다 → 구석에서는 벽을 따라 빠져나간다.
+function pickGoal(b, p, near, far) {
+  const toP = dirTo(b, p), m = ARENA.wall + b.r;
+  const tooClose = Math.hypot(p.x - b.x, p.y - b.y) < near;
+  let best = null, bestScore = Infinity;
+  for (let i = 0; i < ROAM.tries; i++) {
+    const a = Math.random() * Math.PI * 2, d = near + Math.random() * (far - near);
+    const s = { x: clamp(p.x + Math.cos(a) * d, m, ARENA.w - m), y: clamp(p.y + Math.sin(a) * d, m, ARENA.h - m) };
+    const len = Math.hypot(s.x - b.x, s.y - b.y), dir = dirTo(b, s);
+    if (len < ROAM.minStep) continue;                                           // 거의 제자리
+    if (lineHit({ x: b.x, y: b.y, dir, len, w: b.r * 2 }, p)) continue;         // 가는 길에 플레이어가 있다
+    if (!tooClose) return s;
+    const score = dir.x * toP.x + dir.y * toP.y;                                // 1 = 플레이어 쪽, -1 = 반대쪽
+    if (score < bestScore) { best = s; bestScore = score; }
+  }
+  return best;
+}
+
+// 플레이어 주변 near~far 거리를 돌아다닌다. 도착하거나 ROAM.every 초가 지나면 목적지를 새로 고른다.
+function roam(b, w, dt, { speed, near, far }) {
+  b.goalT -= dt;
+  if (!b.goal || b.goalT <= 0 || Math.hypot(b.goal.x - b.x, b.goal.y - b.y) <= speed * dt) {
+    b.goal = pickGoal(b, w.player, near, far);
+    b.goalT = ROAM.every;
+  }
+  b.moving = !!b.goal;
+  if (b.goal) step(b, dirTo(b, b.goal), speed * dt);
+}
+
 // ---------------- 땅 골렘 ----------------
 
 function golemNormal(b, w, dt) {
@@ -36,6 +70,7 @@ function golemNormal(b, w, dt) {
   b.moving = Math.hypot(p.x - b.x, p.y - b.y) > G.punch.reach;
   if (b.moving) step(b, b.face, G.speed * dt);       // 천천히 다가간다
   else if (b.cd <= 0) start(b, punch(b, w));         // 가까우면 주먹
+  else roam(b, w, dt, G);                            // 주먹을 다시 쓸 때까지 자리를 옮긴다
 }
 
 function* punch(b, w) {
@@ -87,14 +122,9 @@ function* throwRock(b, w) {
 // ---------------- 바람 정령 ----------------
 
 function windNormal(b, w, dt) {
-  const S = BOSSES.wind;
-  const p = w.player;
-  const dist = Math.hypot(p.x - b.x, p.y - b.y);
-  b.face = dirTo(b, p);
-  if (dist < S.keepAway) step(b, { x: -b.face.x, y: -b.face.y }, S.speed * dt); // 가까우면 뒤로 떠서 거리를 벌린다
-  else if (dist > S.approach) step(b, b.face, S.speed * dt);                     // 너무 멀면 조금 다가온다
-  b.moving = dist < S.keepAway || dist > S.approach;
-  if (b.cd <= 0) start(b, windShard(b, w));                                      // 1.5초마다 파편
+  b.face = dirTo(b, w.player);
+  roam(b, w, dt, BOSSES.wind);                       // 거리를 두고 떠다닌다. 다가오면 도망간다
+  if (b.cd <= 0) start(b, windShard(b, w));          // 1.3초마다 파편
 }
 
 function* windShard(b, w) {
@@ -138,7 +168,7 @@ function* tornado(b, w) {
 // 플레이어 자리 하나 + 그 주변 자리들, 반지름 r 원끼리 겹치지 않게 n 개 (경기장 안). 불바다·화염구가 같이 쓴다.
 function spotsAround(p, n, r, spread) {
   const spots = [{ x: p.x, y: p.y }];
-  for (let tries = 0; spots.length < n && tries < 100; tries++) {
+  for (let tries = 0; spots.length < n && tries < 300; tries++) {
     const a = Math.random() * Math.PI * 2, d = r * 2 + Math.random() * spread;
     const s = {
       x: clamp(p.x + Math.cos(a) * d, ARENA.wall + r, ARENA.w - ARENA.wall - r),
@@ -150,12 +180,9 @@ function spotsAround(p, n, r, spread) {
 }
 
 function fireNormal(b, w, dt) {
-  const F = BOSSES.fire;
-  const p = w.player;
-  b.face = dirTo(b, p);
-  b.moving = Math.hypot(p.x - b.x, p.y - b.y) > F.stopDist;
-  if (b.moving) step(b, b.face, F.speed * dt);       // 천천히 다가온다
-  if (b.cd <= 0) {                                    // 3초마다 화염구 ↔ 연발 번갈아
+  b.face = dirTo(b, w.player);
+  roam(b, w, dt, BOSSES.fire);                        // 플레이어 주변을 계속 돌아다닌다
+  if (b.cd <= 0) {                                    // normalEvery 초마다 화염구 ↔ 연발 번갈아
     b.normalName = b.nextNormal || 'lob';
     b.nextNormal = b.normalName === 'lob' ? 'burst' : 'lob';
     start(b, b.normalName === 'lob' ? lobFire(b, w) : burstFire(b, w));
@@ -167,13 +194,18 @@ function* lobFire(b, w) {
   b.cd = BOSSES.fire.normalEvery;                     // 다음 평소 공격까지
   b.face = dirTo(b, w.player);
   b.pose = 'charge';                                  // 손에 불꽃이 모인다
-  const n = L.min + Math.floor(Math.random() * (L.max - L.min + 1));  // 1~2개
+  const n = L.min + Math.floor(Math.random() * (L.max - L.min + 1));  // min~max 개
   const spots = spotsAround(w.player, n, L.r, L.spread);
   for (const s of spots) {
     circleSlam(w, s.x, s.y, L.r, L.delay, L.dmg);     // 떨어질 자리에 빨간 원
     w.fx.push({ kind: 'lob', x: b.x, y: b.y - 10, tx: s.x, ty: s.y, t: L.delay, dur: L.delay }); // 포물선으로 날아가는 그림
   }
-  yield L.delay;                                      // 떨어지는 순간 원 안이면 1
+  for (let t = 0; t < L.delay;) {                     // 떨어질 때까지 멈추지 않고 걷는다 (원 안이면 1)
+    const dt = yield;
+    t += dt;
+    b.face = dirTo(b, w.player);
+    roam(b, w, dt, BOSSES.fire);
+  }
   for (const s of spots) w.fx.push({ kind: 'boom', x: s.x, y: s.y, r: L.r, t: 0.3, dur: 0.3 });
 }
 
@@ -185,7 +217,7 @@ function* burstFire(b, w) {
   b.pose = 'charge';
   lineThrow(w, b, dir, U.len, U.w, U.delay, 0);       // 빨간 경고선
   yield U.delay;
-  for (let i = 0; i < U.count; i++) {                 // 같은 방향으로 3발을 차례로
+  for (let i = 0; i < U.count; i++) {                 // 같은 방향으로 count 발을 차례로
     fanShot(w, b, dir, 1, 0, U.speed, U.dmg, { r: U.r, sprite: 'fireball' });
     if (i < U.count - 1) yield U.interval;
   }
@@ -196,7 +228,7 @@ function* breath(b, w) {
   const dir = dirTo(b, w.player);                     // 방향 고정 → 옆으로 비키면 피함
   b.face = dir;
   b.pose = 'inhale';                                  // 숨을 들이쉰다
-  lineThrow(w, b, dir, B.len, B.w, B.delay, B.dmg);   // 빨간 직선, 1초 뒤 그 안에 있으면 2
+  lineThrow(w, b, dir, B.len, B.w, B.delay, B.dmg);   // 빨간 직선, delay 초 뒤 그 안에 있으면 2
   yield B.delay;
   b.pose = 'breath';                                  // 입으로 불을 뿜는다
   w.fx.push({ kind: 'breath', x: b.x, y: b.y, dir, len: B.len, w: B.w, t: 0.35, dur: 0.35 });
@@ -207,10 +239,10 @@ function* seaOfFire(b, w) {
   const S = BOSSES.fire.sea;
   const p = w.player;
   b.pose = 'slam';                                    // 바닥을 내리친다
-  const n = S.min + Math.floor(Math.random() * (S.max - S.min + 1));  // 원 3~4개
+  const n = S.min + Math.floor(Math.random() * (S.max - S.min + 1));  // 원 min~max 개
   const spots = spotsAround(p, n, S.r, S.spread);    // 하나는 플레이어 자리, 나머지는 주변 (안 겹침)
   for (const s of spots) circleSlam(w, s.x, s.y, S.r, S.delay, S.dmg);  // 빨간 원
-  yield S.delay;                                      // 1.2초
+  yield S.delay;
   for (const s of spots) {                            // 불기둥이 솟고, 그 자리에 불 장판 8초
     w.fx.push({ kind: 'pillar', x: s.x, y: s.y, r: S.r, t: 0.4, dur: 0.4 });
     fireField(w, s.x, s.y, S.r, S.fieldLife, S.fieldDmg, S.fieldTick);

@@ -28,12 +28,12 @@ test('TC-070 ?boss=fire 로 시작, 평소 공격은 포물선 화염구 → 직
   await page.waitForFunction(() => window.__game.world.fx.some(f => f.kind === 'lob'));
   await page.waitForTimeout(400);
   await page.screenshot({ path: info.outputPath('lob.png') });
-  // 2) 3초 뒤 연발: 파이어볼 3발
-  const n = await (await page.waitForFunction(() => {
+  // 2) 다음 평소 공격은 연발: 파이어볼 count 발
+  const n = await (await page.waitForFunction(count => {
     const s = window.__game.world.shots.filter(x => x.sprite === 'fireball');
-    return s.length === 3 && s.length;
-  }, null, { timeout: 8000 })).jsonValue();
-  expect(n).toBe(3);
+    return s.length === count && s.length;
+  }, BOSSES.fire.burst.count, { timeout: 8000 })).jsonValue();
+  expect(n).toBe(BOSSES.fire.burst.count);
   await page.screenshot({ path: info.outputPath('burst.png') });
   expect(errors).toEqual([]);
 });
@@ -47,7 +47,7 @@ test('TC-071 불 뿜기: 빨간 직선 예고 뒤 불길', async ({ page }, info
   await page.screenshot({ path: info.outputPath('breath.png') });
 });
 
-test('TC-072 불바다: 빨간 원 3~4개 뒤 그 자리에 불 장판', async ({ page }, info) => {
+test('TC-072 불바다: 빨간 원 여러 개 뒤 그 자리에 불 장판', async ({ page }, info) => {
   await open(page, '&boss=fire');
   await forcePattern(page, 0.9);
   // 평소 공격(화염구)의 원도 빨간 원이라, 불바다 원(반지름 sea.r)만 센다
@@ -55,8 +55,8 @@ test('TC-072 불바다: 빨간 원 3~4개 뒤 그 자리에 불 장판', async (
     const c = window.__game.world.telegraphs.filter(t => t.shape === 'circle' && t.r === r);
     return c.length > 0 && c.length;
   }, BOSSES.fire.sea.r)).jsonValue();
-  expect(circles).toBeGreaterThanOrEqual(3);
-  expect(circles).toBeLessThanOrEqual(4);
+  expect(circles).toBeGreaterThanOrEqual(BOSSES.fire.sea.min);
+  expect(circles).toBeLessThanOrEqual(BOSSES.fire.sea.max);
   const fields = await (await page.waitForFunction(() => {
     const h = window.__game.world.hazards.filter(x => x.kind === 'fire');
     return h.length > 0 && h.length;
