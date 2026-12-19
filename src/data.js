@@ -60,8 +60,8 @@ export const BOSSES = {
     tornado: { delay: 0.8, r: 14, spawnDist: 30, speed: 110, life: 4.5, cd: 9, dmg: 1, tickCd: 1, recover: 0.4 },
   },
   fire: {
-    name: '불 악마', hp: 800, r: 18, speed: 110, gap: 1.5, gapRand: 0.8,
-    near: 90, far: 190,  // 플레이어가 near 보다 가까우면 빠져나간다
+    name: '불 악마', hp: 800, r: 18, speed: 80, gap: 1.5, gapRand: 0.8,
+    near: 70, far: 160,  // 플레이어가 near 보다 가까우면 빠져나간다
     normalEvery: 1.5, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
     // 포물선 화염구: min~max 개(하나는 플레이어 자리, 나머지는 주변 spread 안), 떨어질 자리 빨간 원 delay 초 → 폭발
     lob:   { delay: 0.7, min: 3, max: 4, r: 26, spread: 70, dmg: 1 },
