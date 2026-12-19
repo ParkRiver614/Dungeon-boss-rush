@@ -19,6 +19,16 @@ export function createPlayer() {
   };
 }
 
+// 일반 모드에서 죽은 뒤 다시 도전할 플레이어: 고른 업그레이드는 남고, 체력·회피·쿨타임은 가득 찬다.
+const UPGRADED = ['atk', 'dashMax', 'maxHp', 'skillMult', 'skillCd', 'speed', 'iframe'];
+export function respawn(dead) {
+  const p = createPlayer();
+  for (const k of UPGRADED) p[k] = dead[k];
+  p.hp = p.maxHp;
+  p.dashes = p.dashMax;
+  return p;
+}
+
 export function tryDash(p, dir) {
   if (p.dashes < 1 || (!dir.x && !dir.y)) return false;
   if (p.dashes === p.dashMax) p.dashCdT = PLAYER.dashCd;

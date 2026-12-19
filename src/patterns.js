@@ -84,6 +84,11 @@ export function fireField(world, x, y, r, life, dmg, tickCd) {
 
 const HIT = { circle: circleHit, line: lineHit, fan: fanHit };
 
+// 불 장판은 바닥에 있으니 발이 그려진 원 안에 들어왔을 때만, 회오리는 몸에 닿으면 맞는다.
+const touches = (h, p) => h.kind === 'fire'
+  ? Math.hypot(p.x - h.x, p.y + p.r - h.y) <= h.r
+  : circleHit(h, p);
+
 export function updateWorld(world, dt) {
   const p = world.player;
 
@@ -115,7 +120,7 @@ export function updateWorld(world, dt) {
       h.x += d.x * h.speed * dt;
       h.y += d.y * h.speed * dt;
     }
-    if (h.tickT <= 0 && circleHit(h, p) && hurt(world, h.dmg)) h.tickT = h.tickCd;
+    if (h.tickT <= 0 && touches(h, p) && hurt(world, h.dmg)) h.tickT = h.tickCd;
   }
   world.hazards = world.hazards.filter(h => h.life > 0);
 

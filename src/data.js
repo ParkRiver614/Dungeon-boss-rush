@@ -30,7 +30,8 @@ export const PLAYER = {
 
 // 스테이지: 보스가 나타나고 intro 초 동안은 움직이지도 공격하지도 않고 맞지도 않는다 (플레이어 준비 시간)
 // pickDelay: 업그레이드 카드가 뜨고 이 시간 동안은 고를 수 없다 (공격하던 클릭이 카드를 잘못 고르는 것 방지)
-export const STAGE = { intro: 2, pickDelay: 0.8 };
+// clearDelay: 마지막 보스를 잡고 보물방으로 넘어갈 때까지
+export const STAGE = { intro: 2, pickDelay: 0.8, clearDelay: 1.5 };
 
 // 업그레이드로 오르는 양. 비율은 0.25 = 25%. 무엇이 바뀌는지는 upgrades.js 참고
 export const UPGRADES = {
@@ -63,11 +64,11 @@ export const BOSSES = {
     throw: { delay: 1, len: 700, w: 22, dmg: 2, speed: 380, recover: 0.5 }, // w = 경고 직선 폭 = 돌 지름
   },
   wind: {
-    name: '바람 정령', hp: 600, r: 14, speed: 95, gap: 2, gapRand: 1,
+    name: '바람 정령', hp: 600, r: 14, speed: 95, gap: 1.7, gapRand: 0.9,
     near: 130, far: 240, // 플레이어가 near 보다 가까우면 도망간다
-    shard:   { every: 1.3, delay: 0.4, len: 300, w: 6, speed: 230, dmg: 1, r: 4 },         // 평소: 바람 파편
+    shard:   { every: 1.1, delay: 0.4, len: 300, w: 6, speed: 260, dmg: 1, r: 4 },         // 평소: 바람 파편
     // 돌풍: 넓은 부채꼴 예고 delay 초 → 그 안에 있으면 dmg + 보스 반대쪽으로 push 픽셀 밀려남
-    gust:    { delay: 1, range: 240, arc: 70, dmg: 1, push: 80, recover: 0.4 },
+    gust:    { delay: 0.85, range: 240, arc: 70, dmg: 1, push: 80, recover: 0.4 },
     // speed: 플레이어(180)보다 느림 / life: 유지 시간 / cd: 소환부터 다음 소환까지 최소 시간 (그 전엔 돌풍)
     // spawnDist: 보스 앞 몇 픽셀에 생기는지
     tornado: { delay: 0.8, r: 14, spawnDist: 30, speed: 110, life: 4.5, cd: 9, dmg: 1, tickCd: 1, recover: 0.4 },
@@ -75,14 +76,14 @@ export const BOSSES = {
   fire: {
     name: '불 악마', hp: 800, r: 18, speed: 80, gap: 1.5, gapRand: 0.8,
     near: 70, far: 160,  // 플레이어가 near 보다 가까우면 빠져나간다
-    normalEvery: 1.5, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
+    normalEvery: 1.7, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
     // 포물선 화염구: min~max 개(하나는 플레이어 자리, 나머지는 주변 spread 안), 떨어질 자리 빨간 원 delay 초 → 폭발
-    lob:   { delay: 0.7, min: 3, max: 4, r: 26, spread: 70, dmg: 1 },
+    lob:   { delay: 0.7, min: 2, max: 3, r: 26, spread: 70, dmg: 1 },
     // 직선 연발: 경고선 delay 초 → 같은 방향으로 count 발을 interval 초 간격으로
-    burst: { delay: 0.4, count: 5, interval: 0.1, len: 300, w: 10, speed: 320, dmg: 1, r: 4 },
+    burst: { delay: 0.4, count: 4, interval: 0.1, len: 300, w: 10, speed: 320, dmg: 1, r: 4 },
     breath:   { delay: 0.7, len: 420, w: 40, dmg: 2, recover: 0.25 },             // 불 뿜기: 직선
     // 불바다: 원 min~max 개(하나는 플레이어 자리, 나머지는 그 주변 spread 안) → 불기둥 dmg, 그 자리에 불 장판
-    sea:      { delay: 0.9, min: 5, max: 6, r: 30, spread: 140, dmg: 1,
+    sea:      { delay: 0.9, min: 4, max: 5, r: 30, spread: 140, dmg: 1,
                 fieldLife: 8, fieldDmg: 1, fieldTick: 0.5, recover: 0.25 },
   },
 };
