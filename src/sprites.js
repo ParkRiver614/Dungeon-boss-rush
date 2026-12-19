@@ -100,6 +100,27 @@ export const SPRITES = {
     pal: { c: '#3fb6d8', C: '#9ff0ff' },
     rows: ['.........', 'cc..cc...', '.cc..cc..', '..cc..cc.', '...CC..CC', '..cc..cc.', '.cc..cc..', 'cc..cc...', '.........'],
   },
+  // 업그레이드 카드 아이콘
+  iconMaxHp: {                               // 하트 + 더하기
+    pal: { r: '#e0405a', R: '#ff8a9a', W: '#ffffff' },
+    rows: ['.rr...rr.', 'rRRr.rrrr', 'rRrrWrrrr', 'rrrrWrrrr', 'rrWWWWWrr', '.rrrWrrr.', '..rrWrr..', '...rrr...', '....r....'],
+  },
+  iconHeal: {                                // 빨간 물약
+    pal: { n: '#8a5a34', g: '#b9c4d6', r: '#e0405a', R: '#ff8a9a' },
+    rows: ['...nnn...', '...g.g...', '...g.g...', '..g...g..', '.grrrrrg.', '.grRrrrg.', '.grRrrrg.', '.grrrrrg.', '..ggggg..'],
+  },
+  iconClock: {                               // 시계
+    pal: { y: '#c98a1a', w: '#f4ecd8', k: '#2a2430' },
+    rows: ['..yyyyy..', '.ywwwwwy.', 'ywwwkwwwy', 'ywwwkwwwy', 'ywwwkkkwy', 'ywwwwwwwy', 'ywwwwwwwy', '.ywwwwwy.', '..yyyyy..'],
+  },
+  iconSpeed: {                               // 장화 + 바람 줄
+    pal: { n: '#9a5f32', N: '#c98a4f', k: '#3a2416', c: '#9ff0ff' },
+    rows: ['....nnnn.', 'cc..nNnn.', '....nNnn.', 'ccc.nNnn.', '....nNnn.', 'cc..nNnnn', '...nnNnnn', '...nnnnnn', '...kkkkkk'],
+  },
+  iconShield: {                              // 방패
+    pal: { b: '#3a6ea8', B: '#7fb8ee', W: '#ffffff' },
+    rows: ['bbbbbbbbb', 'bBBBWbbbb', 'bBBBWbbbb', 'bBBBWbbbb', 'bWWWWWWWb', 'bBBBWbbbb', '.bBBWbbb.', '..bBWbb..', '...bbb...'],
+  },
 };
 
 const cache = new Map();
@@ -176,7 +197,13 @@ export function drawPlayer(ctx, p, time) {
       drawSprite(ctx, frame, x - p.dashDir.x * 8 * k, y - p.dashDir.y * 8 * k, { flip });
     }
   }
-  ctx.globalAlpha = p.invT > 0 && p.dashT <= 0 && Math.floor(p.invT * 20) % 2 ? 0.4 : 1; // 맞은 뒤 깜빡임
+  if (p.dashInvT > 0) {                      // 대시 무적: 하얀 테두리 + 하늘빛. 사라지면 다시 맞는다
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(120,220,255,0.35)';
+    ctx.beginPath(); ctx.arc(p.x, p.y - 4, 15, 0, Math.PI * 2); ctx.fill();
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) drawSprite(ctx, frame, x + dx * 1.5, y + dy * 1.5, { flip, white: true });
+  }
+  ctx.globalAlpha = p.invT > 0 && p.dashInvT <= 0 && Math.floor(p.invT * 20) % 2 ? 0.4 : 1; // 맞은 뒤 깜빡임
   drawSlash(ctx, p);
   if (swordBehind) drawSword(ctx, p);
   drawSprite(ctx, frame, x, y, { flip });

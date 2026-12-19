@@ -66,9 +66,10 @@ test('TC-044 회오리: 소환되어 플레이어를 따라간다', async ({ pag
   await page.screenshot({ path: info.outputPath('tornado.png') });
 });
 
-test('TC-045 골렘을 잡으면 Enter 로 바람 정령에게 넘어간다', async ({ page }) => {
+test('TC-045 골렘을 잡고 업그레이드를 고르면 바람 정령에게 넘어간다', async ({ page }) => {
   await open(page, '');
   await page.evaluate(() => { window.__game.boss.hp = 0; });
-  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__game.pickReady);
+  await page.keyboard.press('1');               // 업그레이드를 고르면 다음 보스로
   await page.waitForFunction(() => window.__game.boss.name === '바람 정령');
 });

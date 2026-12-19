@@ -13,6 +13,7 @@ export function createPlayer() {
     atkT: 0, skillT: 0,        // 공격/스킬 남은 쿨타임
     dashT: 0, dashCdT: 0,      // 대시 남은 시간 / 다음 회피 충전까지
     invT: 0,                   // 남은 무적 시간
+    dashInvT: 0,               // 그리기용: 그중 대시로 얻은 무적의 남은 시간
     knockV: { x: 0, y: 0 }, knockT: 0,  // 밀려나는 속도 / 남은 시간
     swing: null,               // 그리기용: 마지막 공격
   };
@@ -25,6 +26,7 @@ export function tryDash(p, dir) {
   p.dashDir = norm(dir.x, dir.y);
   p.dashT = PLAYER.dashTime;
   p.invT = Math.max(p.invT, p.iframe);
+  p.dashInvT = p.iframe;
   return true;
 }
 
@@ -59,7 +61,7 @@ export function cooldowns(p) {
 
 // 이동·회피·공격을 처리한다. 이번 프레임에 휘두른 공격이 있으면 그 공격을 돌려준다.
 export function updatePlayer(p, input, dt) {
-  p.atkT -= dt; p.skillT -= dt; p.invT -= dt; p.dashT -= dt;
+  p.atkT -= dt; p.skillT -= dt; p.invT -= dt; p.dashInvT -= dt; p.dashT -= dt;
   if (p.swing) p.swing.t -= dt;
   if (p.dashes < p.dashMax && (p.dashCdT -= dt) <= 0) {
     p.dashes++;

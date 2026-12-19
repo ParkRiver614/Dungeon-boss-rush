@@ -66,9 +66,10 @@ test('TC-072 불바다: 빨간 원 여러 개 뒤 그 자리에 불 장판', asy
   await page.screenshot({ path: info.outputPath('sea.png') });
 });
 
-test('TC-073 바람 정령을 잡으면 Enter 로 불 악마에게 넘어간다', async ({ page }) => {
+test('TC-073 바람 정령을 잡고 업그레이드를 고르면 불 악마에게 넘어간다', async ({ page }) => {
   await open(page, '&boss=wind');
   await page.evaluate(() => { window.__game.boss.hp = 0; });
-  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__game.pickReady);
+  await page.keyboard.press('1');               // 업그레이드를 고르면 다음 보스로
   await page.waitForFunction(() => window.__game.boss.name === '불 악마');
 });

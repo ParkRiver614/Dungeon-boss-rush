@@ -3,6 +3,7 @@ import { createInput, fanHit } from './engine.js';
 import { createPlayer, updatePlayer, cooldowns, cdText } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
+import { UPGRADE, pickThree, preview } from './upgrades.js';
 import { SPRITES, drawSprite, drawPlayer, drawGolem, drawWind, drawTornado, drawFire, drawFireField } from './sprites.js';
 
 import { drawBackground } from './background.js';
@@ -23,9 +24,11 @@ const firstBoss = Math.max(0, BOSS_ORDER.indexOf(new URLSearchParams(location.se
 
 let player, boss, world, stage;
 let intro = 0;                           // 남은 준비 시간 (보스 이름 카드를 보여 준다)
+let choices = null, pickT = 0;           // 보스를 잡은 뒤 고를 업그레이드 3개 / 고를 수 있을 때까지 남은 시간
 function startStage(i) {                 // i번째 보스와 싸움 시작 (플레이어 체력은 그대로)
   stage = i;
   intro = STAGE.intro;
+  choices = null;
   const fresh = createPlayer();
   player.x = fresh.x; player.y = fresh.y;
   boss = createBoss(BOSS_ORDER[i]);
@@ -40,16 +43,15 @@ reset();
 
 // 주소 끝에 ?e2e 를 붙이면 자동 테스트(Playwright)가 게임 상태를 읽을 수 있다.
 if (new URLSearchParams(location.search).has('e2e')) {
-  window.__game = { get player() { return player; }, get boss() { return boss; }, get world() { return world; }, get intro() { return intro; } };
+  window.__game = { get player() { return player; }, get boss() { return boss; }, get world() { return world; }, get intro() { return intro; },
+                    get choices() { return choices; }, get pickReady() { return !!choices && pickT <= 0; } };
 }
 
 function update(dt) {
   time += dt;
   if (player.hp <= 0 || boss.hp <= 0) {
-    if (input.pressed('Enter')) {
-      if (player.hp > 0 && stage + 1 < BOSS_ORDER.length) startStage(stage + 1);
-      else reset();
-    }
+    if (player.hp > 0 && stage + 1 < BOSS_ORDER.length) updatePick(dt);
+    else if (input.pressed('Enter')) reset();
     return;
   }
   shakeT -= dt;
@@ -67,6 +69,43 @@ function update(dt) {
   }
   if (ready) updateBoss(boss, world, dt);   // 준비 시간엔 보스가 움직이지도 공격하지도 않는다
   updateWorld(world, dt);
+}
+
+// ---- 업그레이드 고르기 (카드 위치는 그리기용 숫자) ----
+
+const CARD = { w: 150, h: 160, gap: 20, y: 112 };
+const cardX = i => ARENA.w / 2 + (i - 1) * (CARD.w + CARD.gap) - CARD.w / 2;
+const hovered = () => choices.findIndex((_, i) =>
+  input.mouse.x >= cardX(i) && input.mouse.x <= cardX(i) + CARD.w && input.mouse.y >= CARD.y && input.mouse.y <= CARD.y + CARD.h);
+
+function updatePick(dt) {
+  if (!choices) { choices = pickThree(player); pickT = STAGE.pickDelay; }
+  if (pickT > 0) { pickT -= dt; input.clear(); return; } // 싸우면서 누르던 클릭은 버린다
+  let i = [1, 2, 3].findIndex(n => input.pressed('Digit' + n) || input.pressed('Numpad' + n));
+  if (input.consumeClick(0)) i = hovered();
+  if (i < 0) return;
+  UPGRADE[choices[i]].apply(player);
+  startStage(stage + 1);
+}
+
+function drawPick() {
+  ctx.fillStyle = '#000b'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
+  label('보스 처치!', ARENA.w / 2, 50, { size: 24, color: '#ffd166' });
+  label('업그레이드를 하나 고르세요', ARENA.w / 2, 80, { size: 12 });
+  const ready = pickT <= 0, over = hovered();
+  ctx.globalAlpha = ready ? 1 : 0.5;                     // 흐리면 아직 못 고른다
+  choices.forEach((id, i) => {
+    const u = UPGRADE[id], x = cardX(i), cx = x + CARD.w / 2, on = ready && i === over, y = CARD.y - (on ? 4 : 0);
+    ctx.fillStyle = on ? '#3a3148' : '#241f2e'; ctx.fillRect(x, y, CARD.w, CARD.h);
+    ctx.strokeStyle = on ? '#ffd166' : '#6a5f7a'; ctx.lineWidth = 2; ctx.strokeRect(x, y, CARD.w, CARD.h);
+    drawSprite(ctx, u.icon, cx - 18, y + 14, { scale: 4 });
+    label(u.name, cx, y + 68, { size: 14 });
+    label(u.desc, cx, y + 90, { size: 10, color: '#c9c4d6' });
+    label(preview(id, player).join(' → '), cx, y + 113, { size: 12, color: '#8ef0a0' });
+    label(`[${i + 1}]`, cx, y + 142, { size: 11, color: on ? '#ffd166' : '#8a8296' });
+  });
+  ctx.globalAlpha = 1;
+  label('카드를 클릭하거나 1 · 2 · 3 키', ARENA.w / 2, 296, { size: 10, color: '#bbb' });
 }
 
 // ---- 공격 이펙트 (그리기 전용이라 숫자는 여기 둔다) ----
@@ -299,11 +338,11 @@ function drawHud() {
     label(boss.name, ARENA.w / 2, ARENA.h / 2 + 2, { size: 26, color: '#ffd166' });
     ctx.globalAlpha = 1;
   }
-  if (player.hp <= 0 || boss.hp <= 0) {
+  if (choices) drawPick();
+  else if (player.hp <= 0 || boss.hp <= 0) {
     ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
     label(player.hp <= 0 ? '쓰러졌다' : '보스 처치!', ARENA.w / 2, ARENA.h / 2 - 8, { size: 24 });
-    const next = player.hp > 0 && stage + 1 < BOSS_ORDER.length;
-    label(next ? 'Enter: 다음 보스' : 'Enter: 처음부터', ARENA.w / 2, ARENA.h / 2 + 18, { size: 12 });
+    label('Enter: 처음부터', ARENA.w / 2, ARENA.h / 2 + 18, { size: 12 });
   }
 }
 
