@@ -1,12 +1,13 @@
 import { ARENA, BOSS_ORDER, STAGE } from './data.js';
 import { createInput, fanHit } from './engine.js';
-import { createPlayer, updatePlayer, cooldowns, cdText } from './player.js';
+import { createPlayer, respawn, updatePlayer, cooldowns, cdText } from './player.js';
 import { createBoss, updateBoss } from './bosses.js';
 import { createWorld, updateWorld, addNumber } from './patterns.js';
 import { UPGRADE, pickThree, preview } from './upgrades.js';
 import { SPRITES, drawSprite, drawPlayer, drawGolem, drawWind, drawTornado, drawFire, drawFireField } from './sprites.js';
 
 import { drawBackground } from './background.js';
+import { drawEnding, endingReady } from './ending.js';
 
 const DRAW_BOSS = { golem: drawGolem, wind: drawWind, fire: drawFire };
 
@@ -19,8 +20,13 @@ ctx.imageSmoothingEnabled = false;   // 픽셀 그림이 흐려지지 않게
 const input = createInput(canvas);
 let time = 0;                        // 애니메이션용 시계
 
-// 테스트용: 주소에 ?boss=wind 처럼 붙이면 그 보스부터 시작한다.
-const firstBoss = Math.max(0, BOSS_ORDER.indexOf(new URLSearchParams(location.search).get('boss')));
+// 테스트용 주소: ?boss=wind 그 보스부터, ?mode=hard 하드코어로 (둘 다 시작 화면을 건너뛴다)
+const query = new URLSearchParams(location.search);
+const firstBoss = Math.max(0, BOSS_ORDER.indexOf(query.get('boss')));
+
+// 화면: title(모드 고르기) → battle(보스전, 업그레이드) → ending(보물방) → title
+let scene = 'title', mode = 'normal';
+let runT = 0, clearT = 0, endT = 0;      // 이번 도전에 싸운 시간 / 마지막 보스를 잡은 뒤 / 보물방에 들어온 뒤
 
 let player, boss, world, stage;
 let intro = 0;                           // 남은 준비 시간 (보스 이름 카드를 보여 준다)
@@ -29,32 +35,61 @@ function startStage(i) {                 // i번째 보스와 싸움 시작 (플
   stage = i;
   intro = STAGE.intro;
   choices = null;
+  clearT = 0;
   const fresh = createPlayer();
   player.x = fresh.x; player.y = fresh.y;
   boss = createBoss(BOSS_ORDER[i]);
   world = createWorld(player, boss);
   input.clear();
 }
-function reset() {                       // 죽으면 처음 보스부터
+function startRun(m) {                   // 시작 화면에서 모드를 골랐다
+  mode = m;
+  scene = 'battle';
+  paused = false;
+  runT = 0;
   player = createPlayer();
   startStage(firstBoss);
 }
-reset();
+function retry() {                       // 죽은 뒤 다시: 일반은 싸우던 보스부터(업그레이드 유지), 하드코어는 완전히 처음부터
+  if (mode === 'hard') return startRun(mode);
+  player = respawn(player);
+  startStage(stage);
+}
+function goTitle() {
+  scene = 'title';
+  paused = false;
+  openMenu();
+}
 
 // 주소 끝에 ?e2e 를 붙이면 자동 테스트(Playwright)가 게임 상태를 읽을 수 있다.
-if (new URLSearchParams(location.search).has('e2e')) {
+if (query.has('e2e')) {
   window.__game = { get player() { return player; }, get boss() { return boss; }, get world() { return world; }, get intro() { return intro; },
-                    get choices() { return choices; }, get pickReady() { return !!choices && pickT <= 0; } };
+                    get choices() { return choices; }, get pickReady() { return !!choices && pickT <= 0; },
+                    get scene() { return scene; }, get mode() { return mode; }, get paused() { return paused; }, get help() { return help; }, get sel() { return sel; }, get shaking() { return shakeT > 0; }, get runT() { return runT; }, get endReady() { return endingReady(endT); } };
 }
 
 function update(dt) {
+  if (scene === 'battle' && player.hp > 0 && input.pressed('Escape')) setPaused(!paused);
+  if (paused) return updateMenu(PAUSE_MENU, PAUSE_TOP)?.run();      // 게임 시간이 전부 멈춘다
   time += dt;
-  if (player.hp <= 0 || boss.hp <= 0) {
-    if (player.hp > 0 && stage + 1 < BOSS_ORDER.length) updatePick(dt);
-    else if (input.pressed('Enter')) reset();
+  if (scene === 'title') return updateTitle();
+  if (scene === 'ending') {
+    endT += dt;
+    if (endingReady(endT) && input.pressed('Enter')) goTitle();
     return;
   }
-  shakeT -= dt;
+  shakeT -= dt;                          // 보스가 죽은 뒤에도 줄어야 흔들림이 멈춘다
+  if (player.hp <= 0) {
+    if (input.pressed('Enter')) retry();
+    else if (input.pressed('Escape')) goTitle();
+    return;
+  }
+  if (boss.hp <= 0) {
+    if (stage + 1 < BOSS_ORDER.length) updatePick(dt);
+    else if ((clearT += dt) >= STAGE.clearDelay) { scene = 'ending'; endT = 0; input.clear(); }  // 마지막 보스 → 보물방
+    return;
+  }
+  runT += dt;
   if (intro > 0) intro -= dt;
   const ready = intro <= 0;              // 준비 시간이 끝났는가
   const swing = updatePlayer(player, input, dt);   // 플레이어는 준비 시간에도 움직일 수 있다
@@ -75,8 +110,8 @@ function update(dt) {
 
 const CARD = { w: 150, h: 160, gap: 20, y: 112 };
 const cardX = i => ARENA.w / 2 + (i - 1) * (CARD.w + CARD.gap) - CARD.w / 2;
-const hovered = () => choices.findIndex((_, i) =>
-  input.mouse.x >= cardX(i) && input.mouse.x <= cardX(i) + CARD.w && input.mouse.y >= CARD.y && input.mouse.y <= CARD.y + CARD.h);
+const inside = (x, y, w, h) => input.mouse.x >= x && input.mouse.x <= x + w && input.mouse.y >= y && input.mouse.y <= y + h;
+const hovered = () => choices.findIndex((_, i) => inside(cardX(i), CARD.y, CARD.w, CARD.h));
 
 function updatePick(dt) {
   if (!choices) { choices = pickThree(player); pickT = STAGE.pickDelay; }
@@ -91,13 +126,12 @@ function updatePick(dt) {
 function drawPick() {
   ctx.fillStyle = '#000b'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
   label('보스 처치!', ARENA.w / 2, 50, { size: 24, color: '#ffd166' });
-  label('업그레이드를 하나 고르세요', ARENA.w / 2, 80, { size: 12 });
+  label('업그레이드를 하나 선택하세요', ARENA.w / 2, 80, { size: 12 });
   const ready = pickT <= 0, over = hovered();
   ctx.globalAlpha = ready ? 1 : 0.5;                     // 흐리면 아직 못 고른다
   choices.forEach((id, i) => {
     const u = UPGRADE[id], x = cardX(i), cx = x + CARD.w / 2, on = ready && i === over, y = CARD.y - (on ? 4 : 0);
-    ctx.fillStyle = on ? '#3a3148' : '#241f2e'; ctx.fillRect(x, y, CARD.w, CARD.h);
-    ctx.strokeStyle = on ? '#ffd166' : '#6a5f7a'; ctx.lineWidth = 2; ctx.strokeRect(x, y, CARD.w, CARD.h);
+    drawBox(x, y, CARD.w, CARD.h, on);
     drawSprite(ctx, u.icon, cx - 18, y + 14, { scale: 4 });
     label(u.name, cx, y + 68, { size: 14 });
     label(u.desc, cx, y + 90, { size: 10, color: '#c9c4d6' });
@@ -105,7 +139,128 @@ function drawPick() {
     label(`[${i + 1}]`, cx, y + 142, { size: 11, color: on ? '#ffd166' : '#8a8296' });
   });
   ctx.globalAlpha = 1;
-  label('카드를 클릭하거나 1 · 2 · 3 키', ARENA.w / 2, 296, { size: 10, color: '#bbb' });
+  label('카드 클릭 또는 1 · 2 · 3 키', ARENA.w / 2, 296, { size: 10, color: '#bbb' });
+}
+
+// ---- 버튼 메뉴 (시작 화면과 일시정지가 같이 쓴다) ----
+
+const BTN = { w: 170, h: 26, gap: 8 };
+const btnX = ARENA.w / 2 - BTN.w / 2, btnY = (top, i) => top + i * (BTN.h + BTN.gap);
+let sel = 0;                                             // 지금 가리키는 버튼
+const mouseAt = () => `${input.mouse.x},${input.mouse.y}`;
+let lastMouse = mouseAt();
+
+function openMenu() {                                    // 메뉴를 열면 늘 첫 버튼부터. 우연히 그 자리에 있던 마우스는 무시한다
+  sel = 0;
+  lastMouse = mouseAt();
+  input.clear();                                         // 버튼을 누른 클릭으로 공격이 나가지 않게
+}
+
+// 이번 프레임에 고른 항목을 돌려준다 (없으면 undefined). 마우스, ↑↓, Enter 를 모두 받는다.
+function updateMenu(items, top) {
+  const over = items.findIndex((_, i) => inside(btnX, btnY(top, i), BTN.w, BTN.h));
+  if (over >= 0 && mouseAt() !== lastMouse) sel = over;         // 마우스가 움직였을 때만 → 가만히 있으면 키보드로 고를 수 있다
+  lastMouse = mouseAt();
+  if (input.pressed('ArrowUp') || input.pressed('KeyW')) sel = (sel + items.length - 1) % items.length;
+  if (input.pressed('ArrowDown') || input.pressed('KeyS')) sel = (sel + 1) % items.length;
+  if (input.consumeClick(0) && over >= 0) return items[over];
+  if (input.pressed('Enter')) return items[sel];
+}
+
+function drawBox(x, y, w, h, on) {
+  ctx.fillStyle = on ? '#3a3148' : '#241f2e'; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = on ? '#ffd166' : '#6a5f7a'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+}
+
+function drawMenu(items, top) {
+  items.forEach((it, i) => {
+    drawBox(btnX, btnY(top, i), BTN.w, BTN.h, i === sel);
+    label(it.name, ARENA.w / 2, btnY(top, i) + BTN.h / 2 + 1, { size: 13, color: i === sel ? '#ffd166' : '#ddd' });
+  });
+  label(items[sel].hint, ARENA.w / 2, btnY(top, items.length) + 8, { size: 10, color: '#c9c4d6' });   // 가리키는 버튼 설명
+}
+
+// ---- 시작 화면 ----
+
+const TITLE_TOP = 146;
+const TITLE_MENU = [
+  { name: '일반 모드', hint: '쓰러지면 싸우던 보스부터 다시 도전합니다', run: () => startRun('normal') },
+  { name: '하드코어', hint: '쓰러지면 첫 보스부터, 업그레이드도 초기화됩니다. 클리어 시간 기록', run: () => startRun('hard') },
+  { name: '조작법', hint: '이동과 전투 방법', run: () => { help = true; } },
+];
+const HELP = [
+  ['이동', 'WASD 또는 방향키'],
+  ['공격', '마우스 왼쪽 클릭 (커서 방향)'],
+  ['스킬', '마우스 오른쪽 클릭 (넓고 강한 공격)'],
+  ['회피', 'Space (회피하는 동안 무적)'],
+  ['일시정지', 'Esc'],
+];
+let help = false;                                        // 조작법 창이 열려 있는가
+
+function updateTitle() {
+  if (!help) return updateMenu(TITLE_MENU, TITLE_TOP)?.run();
+  if (input.pressed('Escape') || input.pressed('Enter') || input.consumeClick(0)) { help = false; input.clear(); }
+}
+
+const titleBosses = BOSS_ORDER.map((id, i) => Object.assign(createBoss(id), { x: ARENA.w / 2 + (i - (BOSS_ORDER.length - 1) / 2) * 110, y: 312 }));
+
+function drawTitle() {
+  drawBackground(ctx, time);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
+  const px = 5, x = ARENA.w / 2 - SPRITES.logo.rows[0].length * px / 2, y = 46;
+  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1], [0, 2], [1, 2]]) {
+    drawSprite(ctx, 'logoShadow', x + dx * px * 0.6, y + dy * px * 0.6, { scale: px });     // 테두리 + 아래 그림자
+  }
+  drawSprite(ctx, 'logo', x, y, { scale: px });
+  for (const b of titleBosses) DRAW_BOSS[b.id](ctx, b, time);
+  drawMenu(TITLE_MENU, TITLE_TOP);
+  if (help) drawHelp();
+}
+
+function drawHelp() {
+  ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
+  drawBox(130, 66, 380, 222, true);
+  label('조작법', ARENA.w / 2, 92, { size: 20, color: '#ffd166' });
+  HELP.forEach(([what, how], i) => {
+    label(what, 225, 126 + i * 22, { size: 12, color: '#ffd166', align: 'right' });
+    label(how, 245, 126 + i * 22, { size: 12, align: 'left' });
+  });
+  label('빨간 범위가 보이면 공격이 오기 전에 피하세요!', ARENA.w / 2, 244, { size: 11, color: '#ff9a8a' });
+  label('클릭 또는 Esc 로 닫기', ARENA.w / 2, 270, { size: 10, color: '#bbb' });
+}
+
+// ---- 일시정지 ----
+
+const PAUSE_TOP = 138;
+const PAUSE_MENU = [
+  { name: '계속하기', hint: 'Esc 로도 돌아갈 수 있습니다', run: () => setPaused(false) },
+  { name: '처음부터 다시 시작', hint: '첫 보스부터 새로 시작합니다. 업그레이드도 초기화됩니다', run: () => startRun(mode) },
+  { name: '메인 화면으로', hint: '진행 중인 도전이 종료됩니다', run: () => goTitle() },
+];
+let paused = false;
+
+function setPaused(on) {
+  paused = on;
+  openMenu();
+}
+
+function drawPause() {
+  ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
+  label('일시정지', ARENA.w / 2, 104, { size: 26, color: '#ffd166' });
+  drawMenu(PAUSE_MENU, PAUSE_TOP);
+}
+
+// ---- 보물방 엔딩 ----
+
+const clock = s => `${Math.floor(s / 60)}분 ${(s % 60).toFixed(1)}초`;
+
+function drawEndingScene() {
+  drawEnding(ctx, endT, time);
+  if (!endingReady(endT)) return;
+  drawBox(ARENA.w / 2 - 115, 18, 230, 46, true);          // 금화 위에서도 글씨가 읽히게 판을 깐다
+  label('던전 클리어!', ARENA.w / 2, 42, { size: 32, color: '#ffd166' });
+  if (mode === 'hard') label(`하드코어 클리어 시간  ${clock(runT)}`, ARENA.w / 2, 282, { size: 14 });
+  label('Enter 로 시작 화면으로 돌아가기', ARENA.w / 2, 308, { size: 11, color: '#ddd' });
 }
 
 // ---- 공격 이펙트 (그리기 전용이라 숫자는 여기 둔다) ----
@@ -339,18 +494,24 @@ function drawHud() {
     ctx.globalAlpha = 1;
   }
   if (choices) drawPick();
-  else if (player.hp <= 0 || boss.hp <= 0) {
+  else if (player.hp <= 0) {
     ctx.fillStyle = '#000a'; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
-    label(player.hp <= 0 ? '쓰러졌다' : '보스 처치!', ARENA.w / 2, ARENA.h / 2 - 8, { size: 24 });
-    label('Enter: 처음부터', ARENA.w / 2, ARENA.h / 2 + 18, { size: 12 });
+    label('쓰러졌습니다', ARENA.w / 2, ARENA.h / 2 - 24, { size: 24 });
+    label(mode === 'hard' ? '첫 보스부터 다시 시작합니다. 업그레이드도 초기화됩니다' : '싸우던 보스부터 다시 도전합니다. 업그레이드는 유지됩니다', ARENA.w / 2, ARENA.h / 2 + 4,
+      { size: 12, color: mode === 'hard' ? '#ff8a7a' : '#8ef0a0' });
+    label('Enter 다시 도전 · Esc 시작 화면', ARENA.w / 2, ARENA.h / 2 + 28, { size: 11, color: '#ddd' });
+  } else if (boss.hp <= 0) {                             // 마지막 보스: 화면이 어두워지며 보물방으로
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, clearT / STAGE.clearDelay) ** 3})`; ctx.fillRect(0, 0, ARENA.w, ARENA.h);
   }
 }
 
 function draw() {
+  if (scene === 'title') return drawTitle();
+  if (scene === 'ending') return drawEndingScene();
   drawBackground(ctx, time);
 
   ctx.save();
-  if (shakeT > 0) ctx.translate((Math.random() - 0.5) * shakePow * 2, (Math.random() - 0.5) * shakePow * 2); // 화면 흔들림 (UI는 안 흔들림)
+  if (shakeT > 0 && !paused) ctx.translate((Math.random() - 0.5) * shakePow * 2, (Math.random() - 0.5) * shakePow * 2); // 화면 흔들림 (UI는 안 흔들림)
   for (const h of world.hazards) if (h.kind === 'fire') drawFireField(ctx, h, time);  // 바닥에 깔리는 불 장판
   drawTelegraphs();
   drawActors();
@@ -372,7 +533,10 @@ function draw() {
   ctx.restore();
   if (player.hp > 0) { drawHpBar(player); drawBuffs(player); }
   drawHud();
+  if (paused) drawPause();
 }
+
+if (query.has('boss') || query.has('mode') || (query.has('e2e') && !query.has('title'))) startRun(query.get('mode') === 'hard' ? 'hard' : 'normal');
 
 let last = performance.now();
 function frame(now) {

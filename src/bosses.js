@@ -124,7 +124,7 @@ function* throwRock(b, w) {
 function windNormal(b, w, dt) {
   b.face = dirTo(b, w.player);
   roam(b, w, dt, BOSSES.wind);                       // 거리를 두고 떠다닌다. 다가오면 도망간다
-  if (b.cd <= 0) start(b, windShard(b, w));          // 1.3초마다 파편
+  if (b.cd <= 0) start(b, windShard(b, w));          // shard.every 초마다 파편
 }
 
 function* windShard(b, w) {
@@ -144,7 +144,7 @@ function* gust(b, w) {
   b.face = dir;
   b.pose = 'raise';                                // 한 팔을 든다
   meleeFan(w, b, dir, G.range, G.arc, G.delay, G.dmg, G.push); // 넓은 빨간 부채꼴: 안에 있으면 피해 + 밀려남
-  yield G.delay;                                   // 1초
+  yield G.delay;                                   // delay 초
   w.fx.push({ kind: 'gust', x: b.x, y: b.y, dir, range: G.range, arc: G.arc, t: 0.35, dur: 0.35 }); // 바람이 휩쓰는 모습
   b.pose = 'idle';
   yield G.recover;
@@ -158,7 +158,7 @@ function* tornado(b, w) {
   const at = { x: b.x + b.face.x * T.spawnDist, y: b.y + b.face.y * T.spawnDist };
   circleSlam(w, at.x, at.y, T.r, T.delay, 0);      // 생길 자리에 회오리 크기 그대로 빨간 원 (경고)
   yield T.delay;
-  homingHazard(w, at.x, at.y, T.speed, T.life, T.dmg, T.tickCd, { r: T.r });  // 6초 동안 따라다닌다
+  homingHazard(w, at.x, at.y, T.speed, T.life, T.dmg, T.tickCd, { r: T.r });  // life 초 동안 따라다닌다
   b.pose = 'idle';
   yield T.recover;
 }

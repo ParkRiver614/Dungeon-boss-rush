@@ -275,6 +275,18 @@ test('fire field hurts every 0.5s while standing in it and is gone after 8s', ()
   assert.equal(w.hazards.length, 0);
 });
 
+test('TC-078 a fire field burns only when the feet are inside the drawn circle', () => {
+  const R = BOSSES.fire.sea.r;
+  for (let deg = 0; deg < 360; deg += 30) for (const [dist, burns] of [[R - 1, true], [R + 1, false]]) {
+    const p = createPlayer(), w = createWorld(p, null);
+    fireField(w, 300, 180, R, 8, 1, 0.5);
+    p.x = 300 + Math.cos(deg * Math.PI / 180) * dist;
+    p.y = 180 + Math.sin(deg * Math.PI / 180) * dist - p.r;      // 발은 중심보다 p.r 만큼 아래에 있다
+    updateWorld(w, 0.01);
+    assert.equal(p.hp < p.maxHp, burns, `${deg}deg, feet ${dist}px from the center (radius ${R})`);
+  }
+});
+
 test('fire demon normal attack alternates: lob, burst, lob', () => {
   const B = BOSSES.fire;
   const p = createPlayer();

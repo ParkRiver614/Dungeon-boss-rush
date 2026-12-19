@@ -38,10 +38,54 @@ const playerTop = [
   '.bbbbbbb.',
 ];
 
+// 제목 "던전 보스러쉬": 글자마다 12x12 로 직접 그린 픽셀 글꼴
+const GLYPH = {
+  던: [
+    '######....##', '######....##', '##........##', '##.....#####',
+    '##.....#####', '######....##', '######....##', '............',
+    '##..........', '##..........', '############', '############',
+  ],
+  전: [
+    '#######...##', '#######...##', '..###.....##', '..####.#####',
+    '.##.##.#####', '##...##...##', '##...##...##', '............',
+    '##..........', '##..........', '############', '############',
+  ],
+  보: [
+    '.##......##.', '.##......##.', '.##########.', '.##########.',
+    '.##......##.', '.##########.', '.##########.', '.....##.....',
+    '.....##.....', '.....##.....', '############', '############',
+  ],
+  스: [
+    '.....##.....', '.....##.....', '....####....', '....####....',
+    '...##..##...', '..##....##..', '.##......##.', '##........##',
+    '............', '............', '############', '############',
+  ],
+  러: [
+    '#######...##', '#######...##', '.....##...##', '.....##...##',
+    '#######.####', '#######.####', '##........##', '##........##',
+    '#######...##', '#######...##', '..........##', '..........##',
+  ],
+  쉬: [
+    '...##.....##', '...##.....##', '..####....##', '.##..##...##',
+    '##....##..##', '##....##..##', '..........##', '########..##',
+    '########..##', '...##.....##', '...##.....##', '...##.....##',
+  ],
+};
+// 글자들을 옆으로 이어 붙인다 (글자 사이 2칸, 띄어쓰기 6칸). 위는 밝게, 아래로 갈수록 진한 금색.
+const logo = Array.from({ length: 12 }, (_, y) =>
+  ['던전', '보스러쉬'].map(word => [...word].map(ch => GLYPH[ch][y]).join('..')).join('......')
+    .replaceAll('#', y < 4 ? 'Y' : y < 8 ? 'y' : 'o'));
+
 export const SPRITES = {
+  logo:       { pal: { Y: '#fff0b0', y: '#ffd166', o: '#e0952e' }, rows: logo },
+  logoShadow: { pal: { Y: '#2a0d0d', y: '#2a0d0d', o: '#2a0d0d' }, rows: logo },
   // 모험가 (오른쪽을 봄, 왼쪽은 뒤집어서 그림)
   player:     { pal: P_PLAYER, rows: [...playerTop, '.pp...pp.', '.dd...dd.'] },
   playerWalk: { pal: P_PLAYER, rows: [...playerTop, '..pp.pp..', '..dd.dd..'] },
+  playerJoy: {                               // 엔딩: 두 팔을 번쩍
+    pal: P_PLAYER,
+    rows: ['s.hhhhh.s', 'shhhhhhhs', 'bhhsseseb', 'bhsssss.b', '.bbbbbbb.', '..bbbbb..', '..bbbbb..', '..yyyyy..', '.bbbbbbb.', '.pp...pp.', '.dd...dd.'],
+  },
   sword: { pal: P_SWORD, rows: ['.w.', 'wWw', 'wWw', 'wWw', 'wWw', 'wWw', 'wWw', 'ggg', '.n.', '.n.'] },
 
   // 땅 골렘: 몸통 + 따로 움직이는 팔 + 던지는 돌
@@ -86,6 +130,27 @@ export const SPRITES = {
 
   // 벽에 건 횃불 받침대
   torch: { pal: { k: '#1c1a20', i: '#4a4452', w: '#6b4426' }, rows: ['kiik', '.ww.', '.ww.', '.kk.'] },
+
+  // 보물방
+  crown: {
+    pal: { y: '#e0a52e', Y: '#ffe07a', o: '#a86f1c', r: '#e0405a', c: '#3fa8e0' },
+    rows: ['y...Y...y', 'yy.yYy.yy', 'yYyyYyyYo', 'yYYyYyyyo', 'yrYycyyro', 'ooooooooo'],
+  },
+  goblet: {
+    pal: { y: '#e0a52e', Y: '#ffe07a', o: '#a86f1c', r: '#e0405a' },
+    rows: ['yyyyyyy', 'yYyyyyo', 'yYyryyo', '.yYyyo.', '..yyo..', '...y...', '..yyo..', '.yyyyo.'],
+  },
+  vase: {
+    pal: { b: '#3f5fb8', B: '#8fb0ff', d: '#263a78', y: '#ffd166' },
+    rows: ['..yyyy..', '...bb...', '..bBbd..', '.bBbbbd.', 'bBbbbbbd', 'yyyyyyyy', 'bBbbbbbd', '.bBbbbd.', '..bbbd..', '..yyyy..'],
+  },
+  chest: {
+    pal: { k: '#2b1a10', n: '#8a5228', g: '#d9b24a', d: '#3a2416', y: '#e0a52e', Y: '#ffe07a' },
+    rows: ['.kkkkkkkkkkkk.', 'knnnnnggnnnnnk', 'knnnnnggnnnnnk', 'kkkkkkkkkkkkkk', 'kdyYyyYyyYyydk', 'kyYyyYyyYyyYyk', 'kggggggggggggk', 'knnnnnggnnnnnk', 'knnnnnkknnnnnk', 'knnnnnggnnnnnk', 'kkkkkkkkkkkkkk'],
+  },
+  gem:  { pal: { c: '#3fa8e0', C: '#b8ecff', d: '#23689a' }, rows: ['.CCc.', 'CCccd', 'ccccd', '.ccd.', '..d..'] },
+  ruby: { pal: { c: '#d83a5a', C: '#ffb0c0', d: '#8a1f38' }, rows: ['.CCc.', 'CCccd', 'ccccd', '.ccd.', '..d..'] },
+  emerald: { pal: { c: '#35b870', C: '#b0ffd0', d: '#1c7042' }, rows: ['.CCc.', 'CCccd', 'ccccd', '.ccd.', '..d..'] },
 
   // 버프 아이콘 (9x9)
   iconAtk: {
@@ -341,23 +406,25 @@ export function drawFire(ctx, b, time) {
   }
 }
 
-// 불 장판: 어두운 빨간 바닥 + 일렁이는 불꽃 혀들. 생길 때·꺼질 때 흐리게.
+// 불 장판: 어두운 빨간 바닥(= 맞는 범위) + 일렁이는 불꽃 혀들. 생길 때·꺼질 때 흐리게.
 export function drawFireField(ctx, h, time) {
-  const a = Math.min(1, h.life / 0.8, (h.maxLife - h.life) / 0.2);
+  const a = Math.min(1, h.life / 0.25, (h.maxLife - h.life) / 0.1);   // 흐려지는 동안에도 아프므로 짧게
   ctx.save();
   ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(120,20,10,0.55)';
-  ctx.beginPath(); ctx.ellipse(h.x, h.y, h.r, h.r * 0.75, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2); ctx.fill();    // 판정과 똑같은 원 (patterns.js 의 touches)
+  ctx.strokeStyle = 'rgba(255,110,40,0.7)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(h.x, h.y, h.r - 0.75, 0, Math.PI * 2); ctx.stroke();
   ctx.globalCompositeOperation = 'lighter';
-  const glow = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, h.r * 1.3);
+  const glow = ctx.createRadialGradient(h.x, h.y, 2, h.x, h.y, h.r);
   glow.addColorStop(0, 'rgba(255,120,30,0.35)');
   glow.addColorStop(1, 'rgba(255,120,30,0)');
   ctx.fillStyle = glow;
-  ctx.fillRect(h.x - h.r * 1.3, h.y - h.r * 1.3, h.r * 2.6, h.r * 2.6);
+  ctx.fillRect(h.x - h.r, h.y - h.r, h.r * 2, h.r * 2);
   ctx.globalCompositeOperation = 'source-over';
-  for (let i = 0; i < 9; i++) {              // 불꽃 혀: 자리는 고정, 높이만 박자 다르게
+  for (let i = 0; i < 12; i++) {              // 불꽃 혀: 자리는 고정, 높이만 박자 다르게
     const ang = i * 2.4, rr = h.r * (0.2 + (i % 3) * 0.25);
-    const fx = h.x + Math.cos(ang) * rr, fy = h.y + Math.sin(ang) * rr * 0.75;
+    const fx = h.x + Math.cos(ang) * rr, fy = h.y + 4 + Math.sin(ang) * rr;
     const fh = 5 + Math.round((Math.sin(time * 12 + i * 1.7) + 1) * 3);
     ctx.fillStyle = '#ff5a1f'; ctx.fillRect(Math.round(fx - 2), Math.round(fy - fh), 4, fh);
     ctx.fillStyle = '#ffd166'; ctx.fillRect(Math.round(fx - 1), Math.round(fy - fh + 2), 2, fh - 3);
