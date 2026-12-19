@@ -34,38 +34,42 @@ export const STAGE = { intro: 2 };
 // 보스 순서 (앞에서부터 싸운다)
 export const BOSS_ORDER = ['golem', 'wind', 'fire'];
 
+// 보스 이동: 플레이어에게서 near~far 픽셀 떨어진 자리를 골라 걸어간다 (near, far, speed 는 보스마다)
+// every: 목적지를 다시 고르는 간격(초) / minStep: 이보다 가까운 자리는 안 고름 / tries: 후보 개수
+export const ROAM = { every: 1.5, minStep: 50, tries: 24 };
+
 // 보스. delay = 빨간 예고가 보이는 시간, dmg = 피해, arc = 부채꼴 각도(도)
 // gap ~ gap+gapRand 초 = 큰 패턴이 끝나고 다음 큰 패턴까지 쉬는 시간 (평소 공격은 그 사이에도 함)
 // 난이도 곡선: 뒤 보스일수록 체력↑, 휴식↓ (test/difficulty.test.js 가 이 순서를 지킨다)
 export const BOSSES = {
   golem: {
     name: '땅 골렘', hp: 450, r: 18, speed: 40, gap: 2.5, gapRand: 1.2,
+    near: 35, far: 90,   // 주먹 쿨타임 동안만 돌아다닌다. 그 밖에는 곧장 다가온다
     punch: { reach: 40, range: 50, arc: 100, delay: 0.5, dmg: 1, recover: 0.4, cd: 1 },
     slam:  { delay: 1.2, crouch: 0.4, r: 44, dmg: 2, shards: 8, shardSpeed: 150, shardDmg: 1, shardR: 6, rest: 1 },
     throw: { delay: 1, len: 700, w: 22, dmg: 2, speed: 380, recover: 0.5 }, // w = 경고 직선 폭 = 돌 지름
   },
   wind: {
     name: '바람 정령', hp: 600, r: 14, speed: 95, gap: 2, gapRand: 1,
-    keepAway: 130,  // 플레이어가 이보다 가까우면 뒤로 물러난다
-    approach: 240,  // 이보다 멀면 조금 다가온다
+    near: 130, far: 240, // 플레이어가 near 보다 가까우면 도망간다
     shard:   { every: 1.3, delay: 0.4, len: 300, w: 6, speed: 230, dmg: 1, r: 4 },         // 평소: 바람 파편
-    // speedMin~speedMax: 파편마다 속도를 이 배수 사이로 섞는다
-    gust:    { delay: 1, range: 240, arc: 70, min: 5, max: 7, speed: 210, speedMin: 0.8, speedMax: 1.2, dmg: 1, r: 5, push: 40, recover: 0.4 },
+    // 돌풍: 넓은 부채꼴 예고 delay 초 → 그 안에 있으면 dmg + 보스 반대쪽으로 push 픽셀 밀려남
+    gust:    { delay: 1, range: 240, arc: 70, dmg: 1, push: 80, recover: 0.4 },
     // speed: 플레이어(180)보다 느림 / life: 유지 시간 / cd: 소환부터 다음 소환까지 최소 시간 (그 전엔 돌풍)
     // spawnDist: 보스 앞 몇 픽셀에 생기는지
     tornado: { delay: 0.8, r: 14, spawnDist: 30, speed: 110, life: 4.5, cd: 9, dmg: 1, tickCd: 1, recover: 0.4 },
   },
   fire: {
-    name: '불 악마', hp: 800, r: 18, speed: 45, gap: 1.5, gapRand: 0.8,
-    stopDist: 70,   // 이보다 가까우면 더 다가오지 않는다
-    normalEvery: 2.5, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
+    name: '불 악마', hp: 800, r: 18, speed: 80, gap: 1.5, gapRand: 0.8,
+    near: 70, far: 160,  // 플레이어가 near 보다 가까우면 빠져나간다
+    normalEvery: 1.5, // 평소 공격 간격. 포물선 화염구(lob)와 직선 연발(burst)을 번갈아 쓴다
     // 포물선 화염구: min~max 개(하나는 플레이어 자리, 나머지는 주변 spread 안), 떨어질 자리 빨간 원 delay 초 → 폭발
-    lob:   { delay: 0.9, min: 1, max: 2, r: 22, spread: 70, dmg: 1 },
+    lob:   { delay: 0.7, min: 3, max: 4, r: 26, spread: 70, dmg: 1 },
     // 직선 연발: 경고선 delay 초 → 같은 방향으로 count 발을 interval 초 간격으로
-    burst: { delay: 0.6, count: 3, interval: 0.15, len: 300, w: 10, speed: 260, dmg: 1, r: 4 },
-    breath:   { delay: 1, len: 420, w: 26, dmg: 2, recover: 0.6 },              // 불 뿜기: 직선
+    burst: { delay: 0.4, count: 5, interval: 0.1, len: 300, w: 10, speed: 320, dmg: 1, r: 4 },
+    breath:   { delay: 0.7, len: 420, w: 40, dmg: 2, recover: 0.25 },             // 불 뿜기: 직선
     // 불바다: 원 min~max 개(하나는 플레이어 자리, 나머지는 그 주변 spread 안) → 불기둥 dmg, 그 자리에 불 장판
-    sea:      { delay: 1.2, min: 3, max: 4, r: 30, spread: 110, dmg: 1,
-                fieldLife: 8, fieldDmg: 1, fieldTick: 0.5, recover: 0.6 },
+    sea:      { delay: 0.9, min: 5, max: 6, r: 30, spread: 140, dmg: 1,
+                fieldLife: 8, fieldDmg: 1, fieldTick: 0.5, recover: 0.25 },
   },
 };

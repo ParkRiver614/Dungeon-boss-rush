@@ -198,6 +198,16 @@ function drawTelegraphs() {
         ctx.fillStyle = '#ffd166'; ctx.fillRect(i, -w / 5 + wob, 7, w * 0.4);
       }
       ctx.restore();
+    } else if (f.kind === 'gust') {           // 돌풍: 바람 물결 세 겹이 부채꼴을 따라 퍼져 나간다
+      const a = Math.atan2(f.dir.y, f.dir.x), half = f.arc * Math.PI / 360;
+      ctx.strokeStyle = '#c9fff0'; ctx.lineWidth = 3;
+      for (let j = 0; j < 3; j++) {
+        const r = f.range * k - j * 16;
+        if (r <= 0) continue;
+        ctx.globalAlpha = (1 - k) * (1 - j * 0.3);
+        ctx.beginPath(); ctx.arc(f.x, f.y, r, a - half, a + half); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
     } else if (f.kind === 'pillar') {         // 불기둥: 원 자리에서 위로 솟았다가 꺼짐
       const h = 60 * Math.min(1, k * 4);    // 빠르게 솟고
       ctx.globalAlpha = 1 - k;              // 흐려지며 사라진다

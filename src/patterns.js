@@ -43,9 +43,10 @@ export const circleSlam = (world, x, y, r, delay, dmg) =>
 export const lineThrow = (world, from, dir, len, w, delay, dmg) =>
   telegraph(world, 'line', { x: from.x, y: from.y, dir: norm(dir.x, dir.y), len, w }, delay, dmg);
 
-// 앞쪽 부채꼴 (주먹, 베기). arc 는 도(degree).
-export const meleeFan = (world, from, dir, range, arc, delay, dmg) =>
-  telegraph(world, 'fan', { x: from.x, y: from.y, dir: norm(dir.x, dir.y), range, arc: arc * RAD }, delay, dmg);
+// 앞쪽 부채꼴 (주먹, 베기, 돌풍). arc 는 도(degree).
+// push 를 주면 맞은 플레이어가 부채꼴 중심 반대쪽으로 그만큼 밀려난다.
+export const meleeFan = (world, from, dir, range, arc, delay, dmg, push = 0) =>
+  telegraph(world, 'fan', { x: from.x, y: from.y, dir: norm(dir.x, dir.y), range, arc: arc * RAD, push }, delay, dmg);
 
 // ---- 탄 ----
 
@@ -89,7 +90,9 @@ export function updateWorld(world, dt) {
   for (const t of world.telegraphs) {
     t.t += dt;
     if (t.t >= t.dur) {
-      if (t.dmg > 0 && HIT[t.shape](t, p)) hurt(world, t.dmg);   // dmg 0 = 경고만 하는 예고
+      if (t.dmg > 0 && HIT[t.shape](t, p) && hurt(world, t.dmg) && t.push) {   // dmg 0 = 경고만 하는 예고
+        knockback(p, { x: p.x - t.x, y: p.y - t.y }, t.push);                  // 돌풍: 바깥쪽으로 밀려남
+      }
       world.fx.push({ kind: 'flash', tg: t, t: 0.15 });
     }
   }
@@ -99,10 +102,7 @@ export function updateWorld(world, dt) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     // 무적이면 탄이 몸을 그냥 통과한다 (회피로 뚫고 지나가기).
-    if (circleHit(s, p) && hurt(world, s.dmg)) {
-      s.dead = true;
-      if (s.push) knockback(p, { x: s.vx, y: s.vy }, s.push);   // 돌풍 파편: 날아온 방향으로 밀려남
-    }
+    if (circleHit(s, p) && hurt(world, s.dmg)) s.dead = true;
   }
   // 경기장 밖으로 나간 탄은 지운다 (오래 싸워도 느려지지 않게).
   world.shots = world.shots.filter(s => !s.dead && s.x > -20 && s.x < ARENA.w + 20 && s.y > -20 && s.y < ARENA.h + 20);

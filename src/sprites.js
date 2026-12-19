@@ -77,6 +77,11 @@ export const SPRITES = {
       '...krrk..', '...kkkk..',
     ].map(half => half + [...half].reverse().join('')),
   },
+  // 바람 정령 파편: 네 날개 바람 칼날 (날아가며 돈다)
+  gale: {
+    pal: { W: '#ffffff', w: '#e6fff7', m: '#9fe8c8', g: '#4fb896' },
+    rows: ['...mg...', '...mg...', '...w....', 'gg.WWwmm', 'mmwWW.gg', '....w...', '...gm...', '...gm...'],
+  },
   fireball: { pal: { o: '#ff5a1f', y: '#ffe14a' }, rows: ['.oo.', 'oyyo', 'oyyo', '.oo.'] },
 
   // 벽에 건 횃불 받침대
