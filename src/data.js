@@ -29,7 +29,20 @@ export const PLAYER = {
 };
 
 // 스테이지: 보스가 나타나고 intro 초 동안은 움직이지도 공격하지도 않고 맞지도 않는다 (플레이어 준비 시간)
-export const STAGE = { intro: 2 };
+// pickDelay: 업그레이드 카드가 뜨고 이 시간 동안은 고를 수 없다 (공격하던 클릭이 카드를 잘못 고르는 것 방지)
+export const STAGE = { intro: 2, pickDelay: 0.8 };
+
+// 업그레이드로 오르는 양. 비율은 0.25 = 25%. 무엇이 바뀌는지는 upgrades.js 참고
+export const UPGRADES = {
+  atk: 0.25,       // 공격력 (스킬 피해도 공격력에 비례해서 같이 오른다)
+  dash: 1,         // 연속 회피 횟수
+  maxHp: 2,        // 최대 체력, 그만큼 회복
+  heal: 4,         // 현재 체력
+  skillDmg: 0.4,   // 스킬 피해
+  skillCd: 0.25,   // 스킬 쿨타임 감소
+  speed: 0.15,     // 이동 속도
+  iframe: 0.1,     // 회피 무적 시간(초)
+};
 
 // 보스 순서 (앞에서부터 싸운다)
 export const BOSS_ORDER = ['golem', 'wind', 'fire'];

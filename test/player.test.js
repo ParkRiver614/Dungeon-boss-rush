@@ -70,3 +70,19 @@ test('basic attack reaches a boss whose edge is 44px away (longer reach)', () =>
   assert.equal(fanHit(swing, boss), true);
   assert.equal(fanHit(swing, { ...boss, x: boss.x + 10 }), false, 'but not unlimited');
 });
+
+test('TC-067 a dash is invincible from start to finish, and the glow lasts exactly as long', () => {
+  assert.ok(PLAYER.iframe >= PLAYER.dashTime, 'invincibility must cover the whole dash');
+  const p = createPlayer();
+  tryDash(p, { x: 1, y: 0 });
+  const still = { keys: new Set(), mouse: { x: 0, y: 0 }, pressed: () => false, consumeClick: () => false };
+  for (let t = 0; t < 0.6; t += 1 / 60) {
+    const hp = p.hp;
+    damagePlayer(p, 1);
+    const hurt = p.hp < hp;
+    assert.equal(hurt, p.dashInvT <= 0, `at ${t.toFixed(2)}s`);
+    if (hurt) break;
+    updatePlayer(p, still, 1 / 60);
+  }
+  assert.equal(p.hp, p.maxHp - 1);
+});

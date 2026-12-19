@@ -36,7 +36,8 @@ test('TC-085 다음 보스로 넘어가도 준비 시간이 다시 주어진다'
   await page.waitForFunction(() => window.__game);
   await page.waitForFunction(() => window.__game.intro <= 0);
   await page.evaluate(() => { window.__game.boss.hp = 0; });
-  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__game.pickReady);
+  await page.keyboard.press('1');               // 업그레이드를 고르면 다음 보스로
   await page.waitForFunction(() => window.__game.boss.name === '바람 정령');
   const s = await state(page);
   expect(s.intro).toBeGreaterThan(STAGE.intro - 0.5);
